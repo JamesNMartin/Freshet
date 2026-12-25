@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "Freshet": { "commandName": "Project" },
+    "Freshet (separate test data)": {
+      "commandName": "Project",
+      "commandLineArgs": "--data \"$(SolutionDir)artifacts\\debug-data\""
+    }
+  }
+}

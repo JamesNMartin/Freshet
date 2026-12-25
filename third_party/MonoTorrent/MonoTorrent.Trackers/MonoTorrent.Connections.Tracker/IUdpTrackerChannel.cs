@@ -1,4 +1,4 @@
-// WinTorrent patch: see PATCHES.md. Lets the host application own the datagram socket used for UDP trackers.
+// Freshet patch: see PATCHES.md. Lets the host application own the datagram socket used for UDP trackers.
 using System;
 using System.Net.Sockets;
 using System.Threading;

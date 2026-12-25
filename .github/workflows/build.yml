@@ -69,7 +69,7 @@ jobs:
 
       # Tests that need a Linux VPN server are skipped here, because this machine has no WSL distribution.
       - name: Test
-        run: dotnet run --project tests/WinTorrent.Tests -c Release -- -parallelMode none
+        run: dotnet run --project tests/Freshet.Tests -c Release -- -parallelMode none
 
       - name: Build the setup program and the zip
         shell: pwsh
@@ -82,7 +82,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: WinTorrent-${{ steps.version.outputs.version }}
+          name: Freshet-${{ steps.version.outputs.version }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 7
@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: WinTorrent-${{ needs.build.outputs.version }}
+          name: Freshet-${{ needs.build.outputs.version }}
           path: release
 
       - name: Create the release
@@ -110,7 +110,7 @@ jobs:
             echo "::notice::Release v$VERSION was published by another run in the meantime."
             exit 0
           fi
-          notes="**Setup** installs WinTorrent for your account, without administrator rights, and updates an earlier version. The **zip** runs from any folder without installing. Both use the same settings and need 64-bit Windows 11.
+          notes="**Setup** installs Freshet for your account, without administrator rights, and updates an earlier version. The **zip** runs from any folder without installing. Both use the same settings and need 64-bit Windows 11.
 
           The files are not signed, so Windows may warn you: choose More info, then Run anyway. \`SHA256SUMS.txt\` has their checksums."
-          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "WinTorrent $VERSION" --notes "$notes" --generate-notes
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "Freshet $VERSION" --notes "$notes" --generate-notes

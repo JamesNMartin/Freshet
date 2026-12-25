@@ -1,9 +1,0 @@
-{
-  "profiles": {
-    "WinTorrent": { "commandName": "Project" },
-    "WinTorrent (separate test data)": {
-      "commandName": "Project",
-      "commandLineArgs": "--data \"$(SolutionDir)artifacts\\debug-data\""
-    }
-  }
-}

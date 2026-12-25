@@ -208,7 +208,7 @@ namespace MonoTorrent.Trackers
             var response = await tracker.AnnounceAsync (args, token);
             ActiveTrackerIndex = Trackers.IndexOf (tracker);
             SentStartedEvent |= args.ClientEvent == TorrentEvent.Started;
-            // WinTorrent patch: trackers send swarm counts with every announce, and many never answer a scrape.
+            // Freshet patch: trackers send swarm counts with every announce, and many never answer a scrape.
             if (response.State == TrackerState.Ok && response.ScrapeInfo.Values.Any (t => t.Complete + t.Incomplete > 0))
                 LastScrapeResponse = new ScrapeResponse (TrackerState.Ok, response.ScrapeInfo.ToDictionary (t => t.Key, t =>
                     new ScrapeInfo (t.Value.Complete, Math.Max (t.Value.Downloaded, ScrapeInfo.TryGetValue (t.Key, out var old) ? old.Downloaded : 0), t.Value.Incomplete)));

@@ -1,5 +1,5 @@
 <Project>
-  <!-- WinTorrent build settings for the vendored MonoTorrent sources. See PATCHES.md. -->
+  <!-- Freshet build settings for the vendored MonoTorrent sources. See PATCHES.md. -->
   <PropertyGroup>
     <LangVersion>12.0</LangVersion>
     <Nullable>enable</Nullable>

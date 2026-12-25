@@ -3,8 +3,8 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.5.0</Version>
-    <Product>WinTorrent</Product>
-    <Copyright>WinTorrent contributors</Copyright>
+    <Version>0.6.0</Version>
+    <Product>Freshet</Product>
+    <Copyright>Freshet contributors</Copyright>
   </PropertyGroup>
 </Project>
