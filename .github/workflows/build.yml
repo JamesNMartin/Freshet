@@ -71,26 +71,19 @@ jobs:
       - name: Test
         run: dotnet run --project tests/WinTorrent.Tests -c Release -- -parallelMode none
 
-      - name: Publish the app
-        run: dotnet publish src/WinTorrent.App -c Release -p:Platform=x64 -r win-x64 --self-contained -o publish/WinTorrent
-
-      - name: Pack
+      - name: Build the setup program and the zip
         shell: pwsh
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if (-not (Test-Path publish/WinTorrent/WinTorrent.exe)) { throw 'WinTorrent.exe was not built.' }
-          Copy-Item README.md, THIRD-PARTY-NOTICES.md publish/WinTorrent
-          $zip = "WinTorrent-$env:VERSION-win-x64.zip"
-          New-Item -ItemType Directory -Force release | Out-Null
-          Compress-Archive publish/WinTorrent "release/$zip" -CompressionLevel Optimal
-          $hash = (Get-FileHash "release/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content "release/$zip.sha256" "$hash  $zip"
+          ./package.ps1
+          $files = @(Get-ChildItem artifacts -File)
+          if ($files.Count -ne 2) { throw "Expected 2 files, found $($files.Count)." }
+          $sums = $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLowerInvariant())  $($_.Name)`n" }
+          Set-Content artifacts/SHA256SUMS.txt (-join $sums) -NoNewline
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: WinTorrent-${{ steps.version.outputs.version }}
-          path: release/
+          path: artifacts/
           if-no-files-found: error
           retention-days: 7
 
@@ -117,7 +110,7 @@ jobs:
             echo "::notice::Release v$VERSION was published by another run in the meantime."
             exit 0
           fi
-          notes="Download the zip, unpack it anywhere and start WinTorrent.exe. It needs 64-bit Windows 11 and nothing else.
+          notes="**Setup** installs WinTorrent for your account, without administrator rights, and updates an earlier version. The **zip** runs from any folder without installing. Both use the same settings and need 64-bit Windows 11.
 
-          The app is not signed, so Windows may warn you the first time: choose More info, then Run anyway."
+          The files are not signed, so Windows may warn you: choose More info, then Run anyway. \`SHA256SUMS.txt\` has their checksums."
           gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "WinTorrent $VERSION" --notes "$notes" --generate-notes

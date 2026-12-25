@@ -76,24 +76,39 @@ public static partial class WindowsIntegration
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             if (value)
-                key.SetValue(AppName, $"\"{Executable}\" --minimized");
+                key.SetValue(AppName, StartCommand(Executable));
             else
                 key.DeleteValue(AppName, throwOnMissingValue: false);
         }
     }
 
-    /// <summary>Offers this app for .torrent files and magnet links. Windows asks the user which app to use.</summary>
+    internal static string StartCommand(string program) => $"\"{program}\" --minimized";
+
+    /// <summary>What a link or file name contains can never act as an option after --open.</summary>
+    static string OpenCommand(string program) => $"\"{program}\" --open \"%1\"";
+
+    /// <summary>Offers this app for .torrent files and magnet links, then opens the page where the user chooses it.</summary>
     public static void RegisterHandlers()
     {
-        var command = $"\"{Executable}\" \"%1\"";
+        RegisterHandlers(Registry.CurrentUser, Executable);
+        ChooseDefaults();
+    }
+
+    public static void ChooseDefaults()
+        => Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=" + AppName) { UseShellExecute = true })?.Dispose();
+
+    /// <summary>Makes Windows list the app for .torrent files and magnet links. Which app opens them stays the user's choice.</summary>
+    internal static void RegisterHandlers(RegistryKey user, string program)
+    {
+        var command = OpenCommand(program);
         void Set(string path, string? name, string value)
         {
-            using var key = Registry.CurrentUser.CreateSubKey(path);
+            using var key = user.CreateSubKey(path);
             key.SetValue(name, value);
         }
 
         Set($@"Software\Classes\{ProgId}", null, "Torrent file");
-        Set($@"Software\Classes\{ProgId}\DefaultIcon", null, $"\"{Executable}\",0");
+        Set($@"Software\Classes\{ProgId}\DefaultIcon", null, $"\"{program}\",0");
         Set($@"Software\Classes\{ProgId}\shell\open\command", null, command);
         Set(@"Software\Classes\.torrent\OpenWithProgids", ProgId, "");
         Set(@"Software\Classes\WinTorrent.Magnet", null, "Magnet link");
@@ -105,7 +120,32 @@ public static partial class WindowsIntegration
         Set(@"Software\WinTorrent\Capabilities\UrlAssociations", "magnet", "WinTorrent.Magnet");
         Set(@"Software\RegisteredApplications", AppName, @"Software\WinTorrent\Capabilities");
         SHChangeNotify(0x08000000, 0, 0, 0);
-        Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=" + AppName) { UseShellExecute = true })?.Dispose();
+    }
+
+    internal static bool HandlesLinks(RegistryKey user, string program)
+    {
+        using var command = user.OpenSubKey($@"Software\Classes\{ProgId}\shell\open\command");
+        return command?.GetValue(null) is string text && text.StartsWith($"\"{program}\"", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Takes back what <see cref="RegisterHandlers()"/> did, unless another copy of the app has registered itself since.</summary>
+    internal static void UnregisterHandlers(RegistryKey user, string program)
+    {
+        if (!HandlesLinks(user, program))
+            return;
+        user.DeleteSubKeyTree($@"Software\Classes\{ProgId}", false);
+        user.DeleteSubKeyTree(@"Software\Classes\WinTorrent.Magnet", false);
+        using (var types = user.OpenSubKey(@"Software\Classes\.torrent\OpenWithProgids", true))
+            types?.DeleteValue(ProgId, false);
+        using (var applications = user.OpenSubKey(@"Software\RegisteredApplications", true))
+            applications?.DeleteValue(AppName, false);
+        user.DeleteSubKeyTree(@"Software\WinTorrent\Capabilities", false);
+        bool empty;
+        using (var own = user.OpenSubKey(@"Software\WinTorrent"))
+            empty = own is { SubKeyCount: 0, ValueCount: 0 };
+        if (empty)
+            user.DeleteSubKey(@"Software\WinTorrent", false);
+        SHChangeNotify(0x08000000, 0, 0, 0);
     }
 
     public static void Perform(FinishAction action)

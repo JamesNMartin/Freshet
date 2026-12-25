@@ -15,6 +15,7 @@ public partial class App : Application
     public static FinishAction WhenFinished { get; set; }
 
     static readonly Windows.UI.ViewManagement.AccessibilitySettings Contrast = new();
+    SetupWindow? setup;
     bool closing;
 
     public App()
@@ -34,6 +35,12 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (Program.SetupTask is { } task)
+        {
+            setup = new SetupWindow(task == "--uninstall");
+            setup.Activate();
+            return;
+        }
         Host = new AppHost(Program.DataDirectory);
         ApplyAccent(Host.Settings.Accent);
         _ = new MainWindow();

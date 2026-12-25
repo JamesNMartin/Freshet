@@ -58,7 +58,12 @@ I2P, WebTorrent, most of libtorrent's fine tuning options (this app uses another
 
 ## Download
 
-Releases are on the [releases page](https://github.com/JamesNMartin/WinTorrent/releases). Unpack the zip and start `WinTorrent.exe`. It needs 64-bit Windows 11. The app is not signed, so Windows may warn you the first time.
+Releases are on the [releases page](https://github.com/JamesNMartin/WinTorrent/releases). WinTorrent needs 64-bit Windows 11.
+
+- **Setup** installs for your account, without administrator rights. Run a newer one to update. Uninstall it in Windows Settings, under Apps. `--silent` asks nothing, and `--folder <folder>` chooses the place.
+- **The zip** runs from any folder without installing. It uses the same settings as the installed app.
+
+The files are not signed, so Windows may warn you the first time.
 
 ## Build and run
 
@@ -80,7 +85,7 @@ Command line: `WinTorrent.exe [--data folder] [--minimized] [torrent files or li
 
 ### Publishing a release
 
-Change the version in `Directory.Build.props` and push to `main`. GitHub Actions then builds and tests the app, and publishes the zip as a new release. Pushes that keep the version are only built and tested.
+Change the version in `Directory.Build.props` and push to `main`. GitHub Actions then builds and tests the app, and publishes the setup program and the zip as a new release. `./package.ps1` builds the same files on your computer, in `artifacts`. Pushes that keep the version are only built and tested.
 
 ### Search plugins
 
@@ -100,7 +105,8 @@ The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, 
 | --- | --- |
 | `src/WinTorrent.Network` | WireGuard, OpenVPN, the TCP/IP stack, DNS, proxies and the VPN services |
 | `src/WinTorrent.Core` | Torrent session, settings, feeds, search, automation and the web interface |
-| `src/WinTorrent.App` | The WinUI 3 app |
+| `src/WinTorrent.App` | The WinUI 3 app, which also installs and removes itself |
+| `src/WinTorrent.Setup` | The setup file: unpacks the app and starts its setup window |
 | `third_party/MonoTorrent` | The BitTorrent engine, with the changes listed in its `PATCHES.md` |
 
 Licences of the parts by others are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

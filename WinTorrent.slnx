@@ -4,6 +4,7 @@
     <Project Path="src/WinTorrent.App/WinTorrent.App.csproj"><Platform Solution="*|x64" Project="x64" /><Platform Solution="*|ARM64" Project="ARM64" /></Project>
     <Project Path="src/WinTorrent.Core/WinTorrent.Core.csproj" />
     <Project Path="src/WinTorrent.Network/WinTorrent.Network.csproj" />
+    <Project Path="src/WinTorrent.Setup/WinTorrent.Setup.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WinTorrent.Tests/WinTorrent.Tests.csproj" />

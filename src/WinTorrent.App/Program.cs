@@ -7,10 +7,16 @@ using Microsoft.UI.Xaml;
 
 namespace WinTorrent.App;
 
-/// <summary>Command line: [--data folder] [--minimized] [torrent files, magnet links or web addresses...]</summary>
+/// <summary>
+/// Command line: [--data folder] [--minimized] [--open] [torrent files, magnet links or web addresses...]
+/// To install or remove the app: --setup [--silent] [--folder folder], --uninstall [--silent]
+/// </summary>
 public static class Program
 {
-    public static string DataDirectory { get; private set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinTorrent");
+    public static string DefaultDataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinTorrent");
+    public static string DataDirectory { get; private set; } = DefaultDataDirectory;
+    /// <summary>"--setup" or "--uninstall" when the app was started for that alone.</summary>
+    public static string? SetupTask { get; private set; }
     public static bool Minimized { get; private set; }
     public static List<string> Sources { get; } = [];
 
@@ -20,9 +26,24 @@ public static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        // Only as the first argument, where the content of a link or a file name can never be.
+        if (args is ["--setup" or "--uninstall", ..])
+        {
+            var folder = Array.IndexOf(args, "--folder") is > 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
+            if (args.Contains("--silent"))
+                return SetupWindow.RunSilently(args[0] == "--uninstall", folder);
+            SetupTask = args[0];
+            Run();
+            return 0;
+        }
+        var plain = false;
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--data" && i + 1 < args.Length)
+            if (plain)
+                Sources.Add(File.Exists(args[i]) ? Path.GetFullPath(args[i]) : args[i]);
+            else if (args[i] == "--open")
+                plain = true;
+            else if (args[i] == "--data" && i + 1 < args.Length)
                 DataDirectory = Path.GetFullPath(args[++i]);
             else if (args[i] == "--minimized")
                 Minimized = true;
@@ -39,13 +60,18 @@ public static class Program
             return 0;
         }
         _ = ListenAsync(id);
+        Run();
+        return 0;
+    }
+
+    static void Run()
+    {
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(start =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App();
         });
-        return 0;
     }
 
     static void HandOver(string id)
