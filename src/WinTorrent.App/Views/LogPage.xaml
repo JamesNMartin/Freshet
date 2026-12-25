@@ -1,0 +1,6 @@
+<Page x:Class="WinTorrent.App.Views.LogPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" NavigationCacheMode="Required">
+    <Grid Padding="16,8,16,8" RowSpacing="12"><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
+        <Grid><TextBlock Text="Activity log" Style="{StaticResource PageTitle}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right"><CheckBox x:Name="Problems" Content="Problems only" Click="OnFilter" /><Button Content="Copy" Click="OnCopy" /><Button Content="Open log file" Click="OnOpen" /></StackPanel></Grid>
+        <Grid x:Name="Holder" Grid.Row="1" Style="{StaticResource Panel}" /></Grid>
+</Page>

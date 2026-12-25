@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <UseBitOps>true</UseBitOps>
+    <UseIListExtensions>true</UseIListExtensions>
+    <UseSimpleSpinLock>true</UseSimpleSpinLock>
+    <UseTorrentFileExtensions>true</UseTorrentFileExtensions>
+    <UseValueStopWatch>true</UseValueStopWatch>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ReusableTasks" Version="5.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MonoTorrent.BEncoding\MonoTorrent.BEncoding.csproj" />
+  </ItemGroup>
+
+</Project>

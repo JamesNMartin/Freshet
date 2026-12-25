@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.3.2</Version>
+    <Product>WinTorrent</Product>
+    <Copyright>WinTorrent contributors</Copyright>
+  </PropertyGroup>
+</Project>

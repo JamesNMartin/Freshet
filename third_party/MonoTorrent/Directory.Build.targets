@@ -1,0 +1,18 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)GitInfoHelper.cs" Link="Linked\GitInfoHelper.cs" />
+    <Compile Condition="'$(UseBigEndianBigInteger)' == 'true'" Include="$(MSBuildThisFileDirectory)BigEndianBigInteger.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseBitOps)' == 'true'" Include="$(MSBuildThisFileDirectory)BitOps.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseCache)' == 'true'" Include="$(MSBuildThisFileDirectory)ICacheable.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseCache)' == 'true'" Include="$(MSBuildThisFileDirectory)Cache.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseEnsureThreadPool)' == 'true'" Include="$(MSBuildThisFileDirectory)EnsureThreadPool.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseIListExtensions)' == 'true'" Include="$(MSBuildThisFileDirectory)IListExtensions.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseLogger)' == 'true'" Include="$(MSBuildThisFileDirectory)Logger.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseMainLoop)' == 'true'" Include="$(MSBuildThisFileDirectory)MainLoop.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseSemaphoreSlimExtensions)' == 'true'" Include="$(MSBuildThisFileDirectory)SemaphoreSlimExtensions.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Condition="'$(UseSimpleSpinLock)' == 'true'" Include="$(MSBuildThisFileDirectory)SimpleSpinLock.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseThreadSwitcher)' == 'true'" Include="$(MSBuildThisFileDirectory)ThreadSwitcher.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseTorrentFileExtensions)' == 'true'" Include="$(MSBuildThisFileDirectory)TorrentFileExtensions.cs" Link="Linked\%(FileName)%(Extension)" />
+    <Compile Condition="'$(UseValueStopWatch)' == 'true'" Include="$(MSBuildThisFileDirectory)ValueStopwatch.cs" Link="Linked\%(FileName)%(Extension)" />
+  </ItemGroup>
+</Project>

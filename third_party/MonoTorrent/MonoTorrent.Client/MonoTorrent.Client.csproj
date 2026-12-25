@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <UseBigEndianBigInteger>true</UseBigEndianBigInteger>
+    <UseBitOps>true</UseBitOps>
+    <UseCache>true</UseCache>
+    <UseEnsureThreadPool>true</UseEnsureThreadPool>
+    <UseIListExtensions>true</UseIListExtensions>
+    <UseLogger>true</UseLogger>
+    <UseMainLoop>true</UseMainLoop>
+    <UseSemaphoreSlimExtensions>true</UseSemaphoreSlimExtensions>
+    <UseSimpleSpinLock>true</UseSimpleSpinLock>
+    <UseThreadSwitcher>true</UseThreadSwitcher>
+    <UseTorrentFileExtensions>true</UseTorrentFileExtensions>
+    <UseValueStopWatch>true</UseValueStopWatch>
+  </PropertyGroup>
+
+  <!-- Ensure this library is referenced as a dependency -->
+  <ItemGroup>
+    <PackageReference Include="Mono.Nat" Version="3.0.0" ExcludeAssets="compile" />
+    <PackageReference Include="ReusableTasks" Version="5.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MonoTorrent\MonoTorrent.csproj"/>
+    <ProjectReference Include="..\MonoTorrent.BEncoding\MonoTorrent.BEncoding.csproj"/>
+    <ProjectReference Include="..\MonoTorrent.Connections\MonoTorrent.Connections.csproj"/>
+    <ProjectReference Include="..\MonoTorrent.Factories\MonoTorrent.Factories.csproj"/>
+    <ProjectReference Include="..\MonoTorrent.Messages\MonoTorrent.Messages.csproj"/>
+    <ProjectReference Include="..\MonoTorrent.PieceWriter\MonoTorrent.PieceWriter.csproj"/>
+  </ItemGroup>
+
+</Project>
