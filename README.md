@@ -80,7 +80,7 @@ Command line: `WinTorrent.exe [--data folder] [--minimized] [torrent files or li
 
 ### Publishing a release
 
-Change the version in `Directory.Build.props`, commit, and push a tag with the same version, such as `v0.4.0`. GitHub Actions then builds and tests the app and publishes the zip. You can also start the Build workflow by hand on the Actions tab.
+Change the version in `Directory.Build.props` and push to `main`. GitHub Actions then builds and tests the app, and publishes the zip as a new release. Pushes that keep the version are only built and tested.
 
 ### Search plugins
 

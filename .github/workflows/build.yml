@@ -1,6 +1,7 @@
 # Every push and pull request is built and tested, and the app can be downloaded from the run for a week.
-# A release is published when a version tag such as v0.4.0 is pushed, or when this workflow is started by hand
-# from the Actions tab. The version comes from Directory.Build.props, so change it there first.
+# A release is published when main gets a version in Directory.Build.props that has no release yet. Pushes that
+# keep the version are only built and tested. Pushing a tag such as v0.4.0 or starting this workflow by hand
+# publishes too, also only if that version has no release yet.
 name: Build
 
 on:
@@ -20,7 +21,7 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type == 'branch' && github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop a run that may be publishing
 
 env:
   DOTNET_NOLOGO: true
@@ -32,6 +33,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,13 +46,26 @@ jobs:
       - name: Read the version
         id: version
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
         run: |
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Directory.Build.props has no usable version: '$version'" }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
             throw "The tag is $env:GITHUB_REF_NAME, but Directory.Build.props says $version. They have to match."
           }
+          $publish = $env:WANTED -eq 'true'
+          if ($publish) {
+            gh release view "v$version" --repo $env:GITHUB_REPOSITORY *> $null
+            if ($LASTEXITCODE -eq 0) {
+              $publish = $false
+              "::notice::Version $version is already released. Raise it in Directory.Build.props to publish a new one."
+            }
+          }
           "version=$version" >> $env:GITHUB_OUTPUT
+          "publish=$("$publish".ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          exit 0
 
       # Tests that need a Linux VPN server are skipped here, because this machine has no WSL distribution.
       - name: Test
@@ -81,7 +96,7 @@ jobs:
 
   release:
     needs: build
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -99,8 +114,8 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           if gh release view "v$VERSION" > /dev/null 2>&1; then
-            echo "::error::Release v$VERSION already exists. Raise the version in Directory.Build.props."
-            exit 1
+            echo "::notice::Release v$VERSION was published by another run in the meantime."
+            exit 0
           fi
           notes="Download the zip, unpack it anywhere and start WinTorrent.exe. It needs 64-bit Windows 11 and nothing else.
 
