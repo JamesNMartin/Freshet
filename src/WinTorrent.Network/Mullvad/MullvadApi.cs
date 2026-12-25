@@ -18,10 +18,7 @@ public sealed record MullvadRelay(string Hostname, string CountryCode, string Co
 
 public sealed record RelayList(IReadOnlyList<MullvadRelay> Relays, IPAddress DnsIPv4, IPAddress? DnsIPv6, IReadOnlyList<(int From, int To)> Ports);
 
-public sealed class MullvadException(string code, string message) : Exception(message)
-{
-    public string Code { get; } = code;
-}
+public sealed class MullvadException(string code, string message) : VpnException(code, message);
 
 /// <summary>
 /// Mullvad's account and relay API. These calls go to api.mullvad.net over the normal connection, since they are what

@@ -104,6 +104,7 @@ public sealed class AppSettings
     // Connection
     public NetworkMode Network { get; set; } = NetworkMode.VpnOnly;
     public bool VpnAutoConnect { get; set; } = true;
+    /// <summary>Only read once, to move an older version's choice to where VPNs are kept now.</summary>
     public string VpnLocation { get; set; } = "";
     public string BindAddress { get; set; } = "";
     public TransportMode Transport { get; set; } = TransportMode.TcpAndUtp;

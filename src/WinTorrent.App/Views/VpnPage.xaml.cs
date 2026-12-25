@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using WinTorrent.Core;
 using WinTorrent.Network.Mullvad;
+using WinTorrent.Network.Vpn;
 
 namespace WinTorrent.App.Views;
 
@@ -13,39 +14,79 @@ public sealed partial class VpnPage : Page
         public override string ToString() => Text;
     }
 
+    /// <param name="User">Header of the user name box, or null to leave it out.</param>
+    sealed record Choice(string Name, VpnKind Kind, string Hint, string Secret, string? User = null, string? Link = null, string? LinkText = null)
+    {
+        public override string ToString() => Name;
+    }
+
+    static Choice FromFiles(string name, string hint, string link, string linkText) => new(name, VpnKind.Files, hint, "Password", "User name", link, linkText);
+
+    static readonly Choice[] Choices =
+    [
+        new("Mullvad", VpnKind.Mullvad, "Sign in with your account number. WinTorrent takes up one of the five devices on your account.", "Account number"),
+        new("NordVPN", VpnKind.NordVpn, "Sign in with an access token. In your Nord Account, open NordVPN, then Advanced settings, then Get access token.", "Access token", null, "https://my.nordaccount.com/dashboard/nordvpn/access-tokens/", "Open your Nord Account"),
+        new("Private Internet Access", VpnKind.PrivateInternetAccess, "Sign in with the user name and password you use in the PIA app.", "Password", "User name, starting with p"),
+        FromFiles("ExpressVPN", "ExpressVPN lets other apps connect with OpenVPN files. On its website, open Advanced setup, then Manual configuration. Download a file for each location you want, and use the user name and password shown there. They are not your usual ones.", "https://www.expressvpn.com/setup", "Open ExpressVPN setup"),
+        FromFiles("Proton VPN", "On the Proton website, open Downloads and create a WireGuard configuration for each location you want.", "https://account.protonvpn.com/downloads", "Open Proton VPN downloads"),
+        FromFiles("Surfshark", "On the Surfshark website, open VPN, then Manual setup. Create WireGuard files, or download OpenVPN files and use the user name and password shown there.", "https://my.surfshark.com/vpn/manual-setup/main", "Open Surfshark manual setup"),
+        new("Another VPN, or my own server", VpnKind.Files, "Add the WireGuard (.conf) or OpenVPN (.ovpn) files you got from your provider or made for your own server. Look for \"manual setup\" or \"router setup\" on your provider's website.", "Password", "User name"),
+    ];
+
     static VpnService Vpn => App.Host.Vpn;
     List<Place> places = [];
-    bool filling;
+    string? placesFor;
+    IReadOnlyList<VpnFile> files = [];
+    bool filling, adding;
 
     public VpnPage()
     {
         InitializeComponent();
+        foreach (var choice in Choices)
+            Service.Items.Add(choice);
+        Service.SelectedIndex = 0;
         Vpn.StatusChanged += _ => DispatcherQueue.TryEnqueue(Show);
         ActualThemeChanged += (_, _) => Show();
         Loaded += (_, _) =>
         {
             Show();
-            if (Vpn.IsSignedIn)
-                _ = LoadAsync();
+            _ = LoadAsync();
         };
         Show();
     }
 
     async Task LoadAsync()
     {
+        if (Vpn.Active is not { } active)
+            return;
         try
         {
-            var list = await Vpn.GetRelaysAsync();
-            places = [new("", "Automatic, near you"), .. list.Relays.GroupBy(r => (r.CountryCode, r.Country)).OrderBy(g => g.Key.Country).SelectMany(country => (Place[])
-            [
-                new(country.Key.CountryCode, country.Key.Country), .. country.GroupBy(r => (r.CityCode, r.City)).OrderBy(g => g.Key.City).SelectMany(city => (Place[])
-                    [new(city.Key.CityCode, $"{country.Key.Country}, {city.Key.City}"), .. city.OrderBy(r => r.Hostname).Select(r => new Place(r.Hostname, $"{country.Key.Country}, {city.Key.City}, {r.Hostname}"))]),
-            ])];
+            var list = await Vpn.GetServersAsync();
+            List<Place> found = [new("", active.Kind == VpnKind.Files ? "Any of them" : "Automatic, near you")];
+            foreach (var country in list.GroupBy(r => (r.CountryCode, r.Country)).OrderBy(g => g.Key.Country))
+            {
+                if (country.Key.Country.Length == 0)
+                {
+                    found.AddRange(country.Select(f => new Place(f.Id, f.City)));
+                    continue;
+                }
+                found.Add(new(country.Key.CountryCode, country.Key.Country));
+                foreach (var city in country.GroupBy(r => (r.CityCode, r.City)).OrderBy(g => g.Key.City))
+                {
+                    var name = city.Key.City.Length == 0 ? country.Key.Country : $"{country.Key.Country}, {city.Key.City}";
+                    if (city.Key.City.Length > 0)
+                        found.Add(new(city.Key.CityCode, name));
+                    found.AddRange(city.OrderBy(r => r.Id).Select(r => new Place(r.Id, $"{name}, {r.Id}")));
+                }
+            }
+            if (Vpn.Active?.Id != active.Id)
+                return; // changed while the list was on its way
+            (places, placesFor) = (found, active.Id);
             Show();
         }
         catch (Exception ex)
         {
-            Log.Warn($"Mullvad's servers could not be listed: {ex.Message}");
+            Log.Warn($"The VPN servers could not be listed: {ex.Message}");
         }
         try
         {
@@ -53,7 +94,7 @@ public sealed partial class VpnPage : Page
         }
         catch (Exception ex)
         {
-            Log.Warn($"The Mullvad account could not be checked: {ex.Message}");
+            Log.Warn($"The VPN account could not be checked: {ex.Message}");
         }
     }
 
@@ -61,72 +102,170 @@ public sealed partial class VpnPage : Page
     {
         filling = true;
         var status = Vpn.Status;
+        var active = Vpn.Active;
+        if (placesFor != active?.Id)
+            (places, placesFor) = ([], null);
         var direct = App.Host.Settings.Network == NetworkMode.Direct;
-        Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
-        SignIn.Visibility = When(!Vpn.IsSignedIn);
-        Connection.Visibility = Place_.Visibility = AccountPanel.Visibility = When(Vpn.IsSignedIn);
-        Problem.IsOpen = status.Message is not null;
-        Problem.Message = status.Message ?? "";
+        static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
+        Adding.Visibility = When(active is null || adding);
+        AddTitle.Text = active is null ? "Set up your VPN" : "Add another VPN";
+        CancelButton.Visibility = When(active is not null);
+        Connection.Visibility = AccountPanel.Visibility = When(active is not null);
+        Place_.Visibility = When(active is not null && !(active.Kind == VpnKind.Files && active.Files.Count == 1));
+        if (!Busy.IsActive)
+        {
+            Problem.IsOpen = status.Message is not null;
+            Problem.Message = status.Message ?? "";
+        }
         var on = status.State is VpnState.Connected;
         (Glyph.Glyph, Headline.Text) = status.State switch
         {
-            VpnState.Connected => ("\uE72E", $"Connected to {status.Relay?.City}, {status.Relay?.Country}"),
+            VpnState.Connected => ("\uE72E", $"Connected to {status.Server?.Label}"),
             VpnState.Connecting => ("\uE895", "Connecting"),
             VpnState.Reconnecting => ("\uE895", "Reconnecting"),
             _ => ("\uE785", "Not connected"),
         };
         Glyph.Foreground = App.Brush(on ? "GoodBrush" : "CautionBrush");
+        var through = active?.Kind == VpnKind.Files ? $"Through {active.Name}." : $"Server {status.Server?.Id}.";
         Detail.Text = status.State switch
         {
-            VpnState.Connected when status.Exit is { IsMullvad: true } exit => $"Others see your torrents coming from {exit.Address}. Server {status.Relay?.Hostname}.",
-            VpnState.Connected when status.Exit is { } exit => $"The tunnel is up, but Mullvad's check did not recognise the address {exit.Address}.",
-            VpnState.Connected => $"Server {status.Relay?.Hostname}. Checking which address others see.",
+            VpnState.Connected when status.Exit is { Address: "" } => $"{through} The address others see could not be checked.",
+            VpnState.Connected when status.Exit is { Verified: false } exit => $"The tunnel is up, but Mullvad's check did not recognise the address {exit.Address}.",
+            VpnState.Connected when status.Exit is { } exit => $"Others see your torrents coming from {exit.Address}. {through}",
+            VpnState.Connected => $"{through} Checking which address others see.",
             _ => direct ? "Torrents are using your own connection right now." : "Torrents are blocked until the tunnel is up.",
         };
         ConnectButton.Content = status.State is VpnState.Disconnected or VpnState.SignedOut ? "Connect" : "Disconnect";
-        var location = App.Host.Settings.VpnLocation;
-        LocationText.Text = "Chosen: " + (places.Find(p => p.Code == location)?.Text ?? (location.Length == 0 ? "Automatic, near you" : location));
-        AccountText.Text = $"This device is called {Vpn.DeviceName} in your Mullvad account."
-            + (Vpn.AccountExpiry is { } expiry ? expiry < DateTimeOffset.Now ? " Your account has no time left." : $" Paid until {expiry.LocalDateTime:D}." : "");
+        var location = active?.Location ?? "";
+        LocationText.Text = "Chosen: " + (places.Find(p => p.Code == location)?.Text ?? (location.Length == 0 ? "Automatic" : location));
+        Location.PlaceholderText = active?.Kind == VpnKind.Files ? "Name of a file" : "Country, city or server";
+
+        if (!Chosen.Items.Cast<ComboBoxItem>().Select(i => (i.Tag, i.Content)).SequenceEqual(Vpn.Saved.Select(v => ((object)v.Id, (object)v.Name))))
+        {
+            Chosen.Items.Clear();
+            foreach (var vpn in Vpn.Saved)
+                Chosen.Items.Add(new ComboBoxItem { Content = vpn.Name, Tag = vpn.Id });
+        }
+        Chosen.SelectedItem = Chosen.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == active?.Id);
+        AccountText.Text = active switch
+        {
+            { Mullvad: { } login } => $"This device is called {login.DeviceName} in your Mullvad account."
+                + (Vpn.AccountExpiry is { } expiry ? expiry < DateTimeOffset.Now ? " Your account has no time left." : $" Paid until {expiry.LocalDateTime:D}." : ""),
+            { Kind: VpnKind.Files } => active.Files.Count == 1 ? "Uses one file." : $"Uses {active.Files.Count} files, one for each location.",
+            { User: { Length: > 0 } user } => $"Signed in as {user}.",
+            _ => "Signed in.",
+        };
         Mode.SelectedIndex = direct ? 1 : 0;
         Auto.IsOn = App.Host.Settings.VpnAutoConnect;
         filling = false;
     }
 
-    void OnAccountKey(object sender, KeyRoutedEventArgs e)
+    // ---- Adding -----------------------------------------------------------------------------------------------
+
+    void OnService(object sender, SelectionChangedEventArgs e)
     {
-        if (e.Key == Windows.System.VirtualKey.Enter)
-            OnSignIn(sender, e);
+        if (Service.SelectedItem is not Choice choice)
+            return;
+        static Visibility When(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
+        var byFile = choice.Kind == VpnKind.Files;
+        files = [];
+        FileText.Text = "You can choose several files at once, or a zip.";
+        Hint.Text = choice.Hint;
+        HintLink.Visibility = When(choice.Link is not null);
+        (HintLink.Content, HintLink.NavigateUri) = (choice.LinkText, choice.Link is null ? null : new Uri(choice.Link));
+        FilePanel.Visibility = When(byFile);
+        (User.Header, User.Text) = (choice.User ?? "", "");
+        (Secret.Header, Secret.Password) = (choice.Secret, "");
+        User.Visibility = When(choice.User is not null && !byFile);
+        Secret.Visibility = When(!byFile); // for files, only once one of them turns out to need it
+        AddButton.Content = byFile ? "Add and connect" : "Sign in";
+        Privacy.Text = byFile ? "The files and any password are encrypted for your Windows user and are only used to connect to the servers in them. Commands inside a file are never run."
+            : $"Your sign-in is encrypted for your Windows user and is only sent to {choice.Name}." + (choice.Kind == VpnKind.NordVpn ? " The token itself is used once and not kept." : "");
     }
 
-    async void OnSignIn(object sender, RoutedEventArgs e)
+    async void OnChooseFiles(object sender, RoutedEventArgs e) => await App.Window.TryAsync(async () =>
     {
-        var number = Account.Password;
-        (SignInButton.IsEnabled, Busy.IsActive, Problem.IsOpen) = (false, true, false);
+        var paths = await Interop.PickFilesAsync(App.Window, ".conf", ".ovpn", ".zip");
+        if (paths.Count == 0)
+            return;
+        var (read, needLogin) = await Task.Run(() => VpnFiles.Read(paths) is var all ? (all, VpnFiles.NeedLogin(all)) : default);
+        files = read;
+        FileText.Text = files.Count <= 3 ? string.Join(", ", files.Select(f => f.Name)) : $"{files.Count} files: {files[0].Name}, {files[1].Name} and others";
+        User.Visibility = Secret.Visibility = needLogin ? Visibility.Visible : Visibility.Collapsed;
+    });
+
+    void OnAddKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter && AddButton.IsEnabled)
+            OnAdd(sender, e);
+    }
+
+    async void OnAdd(object sender, RoutedEventArgs e)
+    {
+        if (Service.SelectedItem is not Choice choice)
+            return;
+        var (user, secret, chosen) = (User.Text, Secret.Password, files);
+        Problem.IsOpen = false;
+        Work(true);
+        string? failure = null;
         try
         {
-            try
+            switch (choice.Kind)
             {
-                await Vpn.SignInAsync(number);
+                case VpnKind.Mullvad:
+                    try
+                    {
+                        await Vpn.AddMullvadAsync(secret);
+                    }
+                    catch (MullvadException ex) when (ex.Code == "MAX_DEVICES_REACHED")
+                    {
+                        if (!await FreeDeviceAsync(secret))
+                            return;
+                        await Vpn.AddMullvadAsync(secret);
+                    }
+                    break;
+                case VpnKind.NordVpn:
+                    await Vpn.AddNordVpnAsync(secret);
+                    break;
+                case VpnKind.PrivateInternetAccess:
+                    await Vpn.AddPrivateInternetAccessAsync(user, secret);
+                    break;
+                default:
+                    await Vpn.AddFilesAsync(choice.Link is null ? "" : choice.Name, chosen, user, secret);
+                    break;
             }
-            catch (MullvadException ex) when (ex.Code == "MAX_DEVICES_REACHED")
-            {
-                if (!await FreeDeviceAsync(number))
-                    return;
-                await Vpn.SignInAsync(number);
-            }
-            Account.Password = "";
+            adding = false;
+            OnService(sender, null!); // empties the boxes
             await Vpn.ConnectAsync();
             _ = LoadAsync();
         }
         catch (Exception ex)
         {
-            (Problem.Message, Problem.IsOpen) = (ex is HttpRequestException ? "Mullvad could not be reached. Check your internet connection." : ex.Message, true);
+            failure = ex is HttpRequestException or OperationCanceledException ? $"{choice.Name} could not be reached. Check your internet connection." : ex.Message;
         }
         finally
         {
-            (SignInButton.IsEnabled, Busy.IsActive) = (true, false);
+            Work(false);
+            Show();
+            if (failure is not null)
+                (Problem.Message, Problem.IsOpen) = (failure, true);
         }
+
+        void Work(bool busy) => (AddButton.IsEnabled, Service.IsEnabled, ChooseButton.IsEnabled, Busy.IsActive) = (!busy, !busy, !busy, busy);
+    }
+
+    void OnNew(object sender, RoutedEventArgs e)
+    {
+        adding = true;
+        Show();
+        Service.Focus(FocusState.Programmatic);
+    }
+
+    void OnCancelAdd(object sender, RoutedEventArgs e)
+    {
+        adding = false;
+        OnService(sender, null!);
+        Show();
     }
 
     /// <summary>Mullvad allows five devices. The user picks which one to give up; nothing is removed without that.</summary>
@@ -144,10 +283,27 @@ public sealed partial class VpnPage : Page
         return true;
     }
 
-    async void OnSignOut(object sender, RoutedEventArgs e)
+    // ---- Changing ---------------------------------------------------------------------------------------------
+
+    async void OnRemove(object sender, RoutedEventArgs e)
     {
-        if (await App.Window.ConfirmAsync("Sign out of Mullvad?", "This device is removed from your account and torrents stop until you sign in again.", "Sign out"))
-            await App.Window.TryAsync(Vpn.SignOutAsync);
+        if (Vpn.Active is not { } active)
+            return;
+        var effect = (active.Kind == VpnKind.Mullvad ? "This device is removed from your Mullvad account. " : "The saved sign-in and files are deleted from this computer. ")
+            + (Vpn.Saved.Count > 1 ? "Torrents stop until you connect through another VPN." : "Torrents stop until you set up a VPN again.");
+        if (await App.Window.ConfirmAsync($"Remove {active.Name}?", effect, "Remove"))
+            await App.Window.TryAsync(() => Vpn.RemoveAsync(active.Id));
+        Show();
+        _ = LoadAsync();
+    }
+
+    async void OnChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (filling || Chosen.SelectedItem is not ComboBoxItem { Tag: string id } || id == Vpn.Active?.Id)
+            return;
+        await App.Window.TryAsync(() => Vpn.UseAsync(id));
+        Show();
+        _ = LoadAsync();
     }
 
     void OnConnect(object sender, RoutedEventArgs e) => _ = App.Window.TryAsync(Vpn.Status.State is VpnState.Disconnected ? Vpn.ConnectAsync : Vpn.DisconnectAsync);
@@ -163,7 +319,7 @@ public sealed partial class VpnPage : Page
     {
         var words = text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
         // Without any words, countries are enough; hundreds of servers would bury them.
-        Location.ItemsSource = places.Where(p => words.Length == 0 ? !p.Text.Contains(',') || p.Code.Length == 0 : words.All(w => p.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase))).Take(60).ToList();
+        Location.ItemsSource = places.Where(p => words.Length == 0 ? !p.Text.Contains(',') || p.Code.Length == 0 || Vpn.Active?.Kind == VpnKind.Files : words.All(w => p.Text.Contains(w, StringComparison.CurrentCultureIgnoreCase))).Take(60).ToList();
         Location.IsSuggestionListOpen = true;
     }
 
@@ -171,7 +327,7 @@ public sealed partial class VpnPage : Page
     {
         if (e.SelectedItem is not Place place)
             return;
-        await ChangeAsync(s => s.VpnLocation = place.Code);
+        await App.Window.TryAsync(() => Vpn.SetLocationAsync(place.Code));
         sender.Text = "";
         Show();
     }

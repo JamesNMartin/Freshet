@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WinTorrent.Network;
 using WinTorrent.Network.Mullvad;
+using WinTorrent.Network.Vpn;
 using WinTorrent.Tests.Interop;
 using Xunit;
 
@@ -80,13 +81,13 @@ public sealed class MullvadFlowTests : IDisposable
     public async Task Signing_in_connects_and_signing_out_leaves_nothing_behind()
     {
         var server = new StandIn(existing: 5);
-        await using var vpn = new VpnService(folder, new MullvadApi(server));
-        Assert.Equal("INVALID_ACCOUNT", (await Assert.ThrowsAsync<MullvadException>(() => vpn.SignInAsync("9999 9999 9999 9999"))).Code);
-        Assert.Equal("MAX_DEVICES_REACHED", (await Assert.ThrowsAsync<MullvadException>(() => vpn.SignInAsync(Account))).Code);
+        await using var vpn = new VpnService(folder, server);
+        Assert.Equal("INVALID_ACCOUNT", (await Assert.ThrowsAsync<MullvadException>(() => vpn.AddMullvadAsync("9999 9999 9999 9999"))).Code);
+        Assert.Equal("MAX_DEVICES_REACHED", (await Assert.ThrowsAsync<MullvadException>(() => vpn.AddMullvadAsync(Account))).Code);
         Assert.False(vpn.IsSignedIn);
         await vpn.RemoveDeviceAsync(Account, (await vpn.GetDevicesAsync(Account))[0].Id);
-        await vpn.SignInAsync("1234 1234 1234 1234");
-        Assert.Equal("test new", vpn.DeviceName);
+        await vpn.AddMullvadAsync("1234 1234 1234 1234");
+        Assert.Equal("test new", vpn.Active!.Mullvad!.DeviceName);
         var stored = await File.ReadAllBytesAsync(Path.Combine(folder, "vpn.dat"));
         Assert.Equal(-1, stored.AsSpan().IndexOf("1234123412341234"u8));
 
@@ -94,11 +95,11 @@ public sealed class MullvadFlowTests : IDisposable
         var connected = new TaskCompletionSource();
         var states = new List<VpnState>();
         vpn.StatusChanged += s => { states.Add(s.State); if (s.State == VpnState.Connected) connected.TrySetResult(); };
-        vpn.Location = "se-sto";
+        await vpn.SetLocationAsync("se-sto");
         await vpn.ConnectAsync();
         await connected.Task.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Contains(VpnState.Reconnecting, states);
-        Assert.Equal("Stockholm", vpn.Status.Relay!.City);
+        Assert.Equal("Stockholm", vpn.Status.Server!.City);
 
         var tunnel = vpn.Tunnel!;
         Assert.Equal([IPAddress.Parse("10.64.0.1")], await tunnel.ResolveAsync("tracker.example", AddressFamily.InterNetwork, default));
@@ -112,7 +113,7 @@ public sealed class MullvadFlowTests : IDisposable
 
         await vpn.DisconnectAsync();
         await Assert.ThrowsAsync<NetworkBlockedException>(() => tunnel.ConnectTcpAsync(new IPEndPoint(IPAddress.Loopback, 7), default));
-        await vpn.SignOutAsync();
+        await vpn.RemoveAsync(vpn.Active!.Id);
         Assert.Contains("DELETE /accounts/v1/devices/new", server.Calls);
         Assert.False(File.Exists(Path.Combine(folder, "vpn.dat")));
         Assert.Equal(VpnState.SignedOut, vpn.Status.State);

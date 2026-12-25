@@ -5,7 +5,7 @@ using WinTorrent.Core.Services;
 using WinTorrent.Core.Session;
 using WinTorrent.Core.Web;
 using WinTorrent.Network;
-using WinTorrent.Network.Mullvad;
+using WinTorrent.Network.Vpn;
 
 namespace WinTorrent.Core;
 
@@ -28,7 +28,6 @@ public sealed class AppHost : IAsyncDisposable
         Log.FilePath = Path.Combine(dataDirectory, "log.txt");
         var settings = JsonStore.Load<AppSettings>(settingsPath);
         Vpn = vpn ?? new VpnService(dataDirectory);
-        Vpn.Location = settings.VpnLocation;
         Session = new TorrentSession(dataDirectory, settings, ChooseNetwork(settings));
         Rss = new RssService(Session, dataDirectory);
         Search = new SearchService(Session, dataDirectory);
@@ -68,6 +67,14 @@ public sealed class AppHost : IAsyncDisposable
         UpdateTracker();
         _ = GuardAsync(async () => await Search.LoadPluginsAsync().ConfigureAwait(false), "Search plugins could not be loaded");
         await UpdateWebAsync().ConfigureAwait(false);
+        if (Settings.VpnLocation.Length > 0)
+        {
+            // Up to version 0.3 the location was a setting. Now every VPN remembers its own.
+            if (Vpn.Active is { Location: "" })
+                await GuardAsync(() => Vpn.SetLocationAsync(Settings.VpnLocation), "The VPN location could not be kept").ConfigureAwait(false);
+            Settings.VpnLocation = "";
+            Save();
+        }
         if (Settings is { Network: NetworkMode.VpnOnly, VpnAutoConnect: true } && Vpn.IsSignedIn)
             await GuardAsync(Vpn.ConnectAsync, "The VPN could not connect").ConfigureAwait(false);
     }
@@ -82,7 +89,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         ITorrentNetwork route;
         if (s.Network == NetworkMode.VpnOnly)
-            route = Vpn.Tunnel ?? (ITorrentNetwork)new BlockedNetwork("Sign in to the VPN to use torrents.");
+            route = Vpn.Tunnel ?? (ITorrentNetwork)new BlockedNetwork("Set up a VPN to use torrents.");
         else if (s.BindAddress.Length == 0)
             route = new DirectNetwork();
         else
@@ -117,10 +124,10 @@ public sealed class AppHost : IAsyncDisposable
         var status = Vpn.Status;
         return status.State switch
         {
-            VpnState.Connected => $"VPN on: {status.Relay?.City}, {status.Relay?.Country}",
+            VpnState.Connected => $"VPN on: {status.Server?.Label}",
             VpnState.Connecting => "VPN connecting. Torrents are on hold",
             VpnState.Reconnecting => "VPN reconnecting. Torrents are on hold",
-            VpnState.SignedOut => "Not signed in to the VPN. Torrents are blocked",
+            VpnState.SignedOut => "No VPN is set up. Torrents are blocked",
             _ => "VPN off. Torrents are blocked",
         };
     }
@@ -132,7 +139,7 @@ public sealed class AppHost : IAsyncDisposable
         if (status.State == lastState)
             return;
         lastState = status.State;
-        Log.Info(status.Message is { Length: > 0 } message ? $"VPN: {message}" : $"VPN: {status.State}{(status.Relay is { } r ? $" ({r.Hostname})" : "")}");
+        Log.Info(status.Message is { Length: > 0 } message ? $"VPN: {message}" : $"VPN: {status.State}{(status.Server is { } r ? $" ({r.Id})" : "")}");
         if (status.State == VpnState.Connected && Settings.Network == NetworkMode.VpnOnly)
             foreach (var torrent in Session.Torrents.Where(t => t.IsRunning))
                 _ = GuardAsync(() => Session.ReannounceAsync(torrent.Id), "Could not contact the trackers");
@@ -167,12 +174,6 @@ public sealed class AppHost : IAsyncDisposable
             applying.Release();
         }
         await ApplyNetworkAsync().ConfigureAwait(false);
-        if (old.VpnLocation != next.VpnLocation)
-        {
-            Vpn.Location = next.VpnLocation;
-            if (Vpn.Status.State is VpnState.Connected or VpnState.Connecting or VpnState.Reconnecting)
-                await Vpn.ConnectAsync().ConfigureAwait(false);
-        }
         if (old.StartWithWindows != next.StartWithWindows)
             WindowsIntegration.StartsWithWindows = next.StartWithWindows;
         static object WebKey(AppSettings s) => (s.WebEnabled, s.WebAddress, s.WebPort, s.WebCertificatePath, s.WebCertificatePassword, s.WebUser, s.WebPasswordHash);

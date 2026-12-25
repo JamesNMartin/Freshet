@@ -5,8 +5,6 @@ using System.Security.Cryptography;
 
 namespace WinTorrent.Network.WireGuard;
 
-delegate void PacketHandler(Span<byte> packet);
-
 public sealed record WireGuardConfig(
     byte[] PrivateKey,
     byte[] PeerPublicKey,
@@ -19,7 +17,7 @@ public sealed record WireGuardConfig(
 /// One WireGuard peer over one ordinary UDP socket. Decrypted IP packets go to <see cref="PacketReceived"/> inside this
 /// process and nowhere else: no network adapter is created and no system route is touched.
 /// </summary>
-sealed class WireGuardPeer : IDisposable
+sealed class WireGuardPeer : ITunnelLink
 {
     /// <summary>Bytes a caller must leave free before the IP packet given to <see cref="Send"/>.</summary>
     public const int Headroom = Noise.TransportHeaderSize;
@@ -49,6 +47,7 @@ sealed class WireGuardPeer : IDisposable
 
     readonly Socket socket;
     readonly WireGuardConfig config;
+    readonly TunnelAddresses? addresses;
     readonly Noise noise;
     readonly Lock gate = new();
     readonly CancellationTokenSource stop = new();
@@ -58,9 +57,10 @@ sealed class WireGuardPeer : IDisposable
     long lastSentAt, dataSentUnansweredAt, dataReceivedUnansweredAt;
     bool disposed;
 
-    public WireGuardPeer(WireGuardConfig config)
+    public WireGuardPeer(WireGuardConfig config, TunnelAddresses? addresses = null)
     {
         this.config = config;
+        this.addresses = addresses;
         noise = new Noise(config.PrivateKey, config.PeerPublicKey, config.PresharedKey);
         socket = new Socket(config.Endpoint.AddressFamily, SocketType.Dgram, ProtocolType.Udp)
         {
@@ -93,6 +93,15 @@ sealed class WireGuardPeer : IDisposable
             lock (gate)
                 return !disposed && current is { Usable: true };
         }
+    }
+
+    public async Task<TunnelAddresses?> OpenAsync(CancellationToken token)
+    {
+        var established = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        HandshakeCompleted += () => established.TrySetResult();
+        Start();
+        await established.Task.WaitAsync(token).ConfigureAwait(false);
+        return addresses;
     }
 
     public void Start()

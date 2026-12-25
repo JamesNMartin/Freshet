@@ -17,6 +17,8 @@ delegate void PacketSink(byte[] buffer, int offset, int length);
 sealed class UserspaceStack : IDisposable
 {
     public const int PacketOffset = WireGuardPeer.Headroom;
+    /// <summary>Buffers are this large whatever the current tunnel allows, so they survive a change of tunnel.</summary>
+    public const int MaxMtu = 1500;
     const int EphemeralFirst = 32768, EphemeralCount = 28000;
 
     readonly record struct Flow(int LocalPort, IPEndPoint Remote);
@@ -31,16 +33,18 @@ sealed class UserspaceStack : IDisposable
 
     public UserspaceStack(IPAddress? ipv4, IPAddress? ipv6, int mtu, PacketSink output)
     {
-        IPv4 = ipv4;
-        IPv6 = ipv6;
-        Mtu = mtu;
+        Configure(ipv4, ipv6, mtu);
         this.output = output;
         _ = TickAsync();
     }
 
-    public IPAddress? IPv4 { get; }
-    public IPAddress? IPv6 { get; }
-    public int Mtu { get; }
+    public IPAddress? IPv4 { get; private set; }
+    public IPAddress? IPv6 { get; private set; }
+    public int Mtu { get; private set; }
+
+    /// <summary>Takes on the addresses of a new tunnel. Listeners and datagram sockets carry on; connections must be broken first.</summary>
+    public void Configure(IPAddress? ipv4, IPAddress? ipv6, int mtu) => (IPv4, IPv6, Mtu) = (ipv4, ipv6, Math.Clamp(mtu, 576, MaxMtu));
+
     public int ConnectionCount => connections.Count;
 
     IPAddress LocalAddress(AddressFamily family)
@@ -67,13 +71,11 @@ sealed class UserspaceStack : IDisposable
 
     public ITcpAcceptor Listen(IPEndPoint local)
     {
-        LocalAddress(local.AddressFamily);
         return Register(listeners, local, port => new Listener(this, new IPEndPoint(local.Address, port)));
     }
 
     public IDatagramChannel Bind(IPEndPoint local)
     {
-        LocalAddress(local.AddressFamily);
         return Register(datagramSockets, local, port => new DatagramSocket(this, new IPEndPoint(local.Address, port)));
     }
 
@@ -103,7 +105,7 @@ sealed class UserspaceStack : IDisposable
 
     // ---- Packets ----------------------------------------------------------------------------------------------
 
-    public byte[] Rent() => buffers.TryTake(out var buffer) ? buffer : new byte[PacketOffset + Mtu + WireGuardPeer.Tailroom];
+    public byte[] Rent() => buffers.TryTake(out var buffer) ? buffer : new byte[PacketOffset + MaxMtu + WireGuardPeer.Tailroom];
 
     /// <summary>Completes the packet whose transport segment starts just after the IP header in a rented buffer, and sends it.</summary>
     public void Send(byte[] buffer, IPAddress source, IPAddress destination, byte protocol, int segmentLength, int checksumOffset)

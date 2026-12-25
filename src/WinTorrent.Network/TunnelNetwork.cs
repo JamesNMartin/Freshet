@@ -5,59 +5,76 @@ using WinTorrent.Network.WireGuard;
 
 namespace WinTorrent.Network;
 
-public sealed record TunnelConfig(WireGuardConfig WireGuard, IPAddress? IPv4, IPAddress? IPv6, IPAddress[] DnsServers, int Mtu = 1380);
-
 /// <summary>
-/// Carries torrent traffic through a WireGuard tunnel that exists only inside this process. While the tunnel is down every
+/// Carries torrent traffic through a VPN tunnel that exists only inside this process. While the tunnel is down every
 /// operation throws <see cref="NetworkBlockedException"/>, and there is no code path from here to an ordinary socket.
 /// </summary>
 public sealed class TunnelNetwork : ITorrentNetwork, IDisposable
 {
     readonly UserspaceStack stack;
     readonly DnsResolver resolver;
-    volatile WireGuardPeer? peer;
+    volatile ITunnelLink? link;
+    volatile bool open;
+
+    /// <summary>A tunnel whose addresses are not known until it connects.</summary>
+    public TunnelNetwork() : this(null, null, [])
+    {
+    }
 
     public TunnelNetwork(IPAddress? ipv4, IPAddress? ipv6, IPAddress[] dnsServers, int mtu = 1380)
     {
-        stack = new UserspaceStack(ipv4, ipv6, mtu, (buffer, offset, length) => peer?.Send(buffer, offset, length));
-        resolver = new DnsResolver(this, dnsServers.Where(d => d.AddressFamily == AddressFamily.InterNetwork ? ipv4 is not null : ipv6 is not null).ToArray());
+        stack = new UserspaceStack(ipv4, ipv6, mtu, (buffer, offset, length) => link?.Send(buffer, offset, length));
+        resolver = new DnsResolver(this, Reachable(dnsServers, ipv4, ipv6));
     }
+
+    static IPAddress[] Reachable(IPAddress[] servers, IPAddress? ipv4, IPAddress? ipv6)
+        => [.. servers.Where(d => (d.AddressFamily == AddressFamily.InterNetwork ? ipv4 : ipv6) is not null)];
 
     public string Name => "In-app VPN tunnel";
     public bool IsTunnel => true;
-    public bool IsReady => peer is { IsAlive: true };
+    public bool IsReady => open && link is { IsAlive: true };
     public IPAddress? IPv4 => stack.IPv4;
     public IPAddress? IPv6 => stack.IPv6;
     public int ConnectionCount => stack.ConnectionCount;
-    public long BytesSent => peer?.BytesSent ?? 0;
-    public long BytesReceived => peer?.BytesReceived ?? 0;
+    public long BytesSent => link?.BytesSent ?? 0;
+    public long BytesReceived => link?.BytesReceived ?? 0;
 
-    public TimeSpan? HandshakeAge => peer?.LastHandshakeAt is { } at ? TimeSpan.FromMilliseconds(Environment.TickCount64 - at) : null;
+    public TimeSpan? HandshakeAge => link?.LastHandshakeAt is { } at ? TimeSpan.FromMilliseconds(Environment.TickCount64 - at) : null;
 
-    /// <summary>Switches to a relay and waits for its first handshake. Connections through an earlier relay are broken.</summary>
-    public async Task ConnectAsync(WireGuardConfig config, TimeSpan timeout, CancellationToken token)
+    /// <summary>Connects with a WireGuard configuration and the addresses this tunnel already has.</summary>
+    public Task ConnectAsync(WireGuardConfig config, TimeSpan timeout, CancellationToken token) => ConnectAsync(new WireGuardPeer(config), timeout, token);
+
+    /// <summary>Switches to another server and waits until it answers. Connections through an earlier one are broken.</summary>
+    internal async Task ConnectAsync(ITunnelLink next, TimeSpan timeout, CancellationToken token)
     {
-        Disconnect("The VPN relay changed.");
-        var next = new WireGuardPeer(config);
-        var established = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        next.HandshakeCompleted += () => established.TrySetResult();
+        Disconnect("The VPN server changed.");
         next.PacketReceived = stack.Receive;
-        peer = next;
+        link = next;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(timeout);
         try
         {
-            next.Start();
-            await established.Task.WaitAsync(timeout, token).ConfigureAwait(false);
+            if (await next.OpenAsync(limit.Token).ConfigureAwait(false) is { } addresses)
+            {
+                stack.Configure(addresses.IPv4, addresses.IPv6, addresses.Mtu);
+                resolver.UseServers(Reachable(addresses.DnsServers, addresses.IPv4, addresses.IPv6));
+            }
+            token.ThrowIfCancellationRequested();
+            open = true;
         }
-        catch
+        catch (Exception ex)
         {
-            Disconnect("The VPN relay did not answer.");
+            Disconnect("The VPN server did not answer.");
+            if (ex is OperationCanceledException && !token.IsCancellationRequested)
+                throw new TimeoutException("The VPN server did not answer.");
             throw;
         }
     }
 
     public void Disconnect(string reason = "The VPN is disconnected.")
     {
-        var old = Interlocked.Exchange(ref peer, null);
+        open = false;
+        var old = Interlocked.Exchange(ref link, null);
         if (old is null)
             return;
         stack.AbortConnections(reason);
@@ -85,7 +102,8 @@ public sealed class TunnelNetwork : ITorrentNetwork, IDisposable
     public Task<IPAddress[]> ResolveAsync(string host, AddressFamily family, CancellationToken token)
     {
         EnsureReady();
-        return resolver.ResolveAsync(host, family, token);
+        // Without IPv6 in the tunnel, looking those addresses up would only cost time.
+        return resolver.ResolveAsync(host, family == AddressFamily.Unspecified && IPv6 is null ? AddressFamily.InterNetwork : family, token);
     }
 
     public Task<string> ResolveNameAsync(IPAddress address, CancellationToken token)

@@ -1,29 +1,45 @@
 # WinTorrent
 
-A BitTorrent client for Windows 11, written in C# on .NET 11 and WinUI 3, with a Mullvad VPN tunnel built into the app.
+A BitTorrent client for Windows 11, written in C# on .NET 11 and WinUI 3, with a VPN tunnel built into the app. It works with Mullvad, NordVPN, Private Internet Access, ExpressVPN and any other service that offers WireGuard or OpenVPN files.
 
-It covers the feature set people know from qBittorrent, but it is original code with its own design. It is an independent project, not affiliated with qBittorrent or Mullvad VPN AB.
+It covers the feature set people know from qBittorrent, but it is original code with its own design. It is an independent project, not affiliated with qBittorrent or any VPN provider.
 
 ## The VPN
 
-Sign in with your Mullvad account number on the VPN page. From then on:
+Set up your VPN on the VPN page. From then on:
 
-- **Only torrents use the tunnel.** WireGuard and a small TCP/IP stack run inside the app. No network adapter is installed, no Windows routes change, and no administrator rights are needed. Your browser and other programs keep their normal connection.
+- **Only torrents use the tunnel.** WireGuard, OpenVPN and a small TCP/IP stack run inside the app. No network adapter is installed, no Windows routes change, and no administrator rights are needed. Your browser and other programs keep their normal connection.
 - **No tunnel means no traffic.** Peers, trackers, DHT, name lookups, feeds, search and mail all go through one network layer. When the tunnel is down, that layer refuses, instead of falling back to your own connection. You can switch this rule off on the VPN page.
-- **Your sign-in is encrypted** with Windows DPAPI, so only your Windows user can read it. The account number is only sent to Mullvad.
+- **Your sign-ins and files are encrypted** with Windows DPAPI, so only your Windows user can read them.
+
+| Service | How to set it up |
+| --- | --- |
+| Mullvad | Account number |
+| NordVPN | Access token from your Nord Account |
+| Private Internet Access | User name and password |
+| ExpressVPN | OpenVPN files, with the user name and password from its manual setup page |
+| Proton VPN, Surfshark and most others | WireGuard or OpenVPN files from the provider's website |
+| Your own server | A WireGuard (`.conf`) or OpenVPN (`.ovpn`) file |
+
+You can add several files at once, or a zip, and each file becomes a location. You can also save several VPNs and switch between them. One is used at a time.
+
+The Mullvad sign-in has been used with a real account. NordVPN and Private Internet Access were tested with their real server lists but with stand-ins for the sign-in, and OpenVPN against a real OpenVPN 2.6 server.
 
 What does not go through the tunnel:
 
-- Signing in to Mullvad and fetching its server list, which have to happen before there is a tunnel.
+- Signing in to the VPN service, fetching its server list, registering a key and looking up a server's name, which have to happen before there is a tunnel.
 - Torznab indexers on this computer or your home network.
 - Web pages you open from the app, which open in your browser.
 - Programs you set up to run when a torrent is added or finishes.
 
 Good to know:
 
-- WinTorrent registers as a device of its own and takes up one of the five on your account. Signing out removes it.
-- Mullvad does not forward ports, so other peers cannot connect to you. Downloads work, but you may upload to fewer peers.
-- If the Mullvad app is also connected, the torrent tunnel should run inside its tunnel, which is slower. This has not been tested.
+- With Mullvad, WinTorrent registers as a device of its own and takes up one of the five on your account. Removing the VPN from WinTorrent removes the device.
+- The NordVPN sign-in uses an interface that Nord does not document for other apps, so it could stop working. WireGuard and OpenVPN files from Nord work without it.
+- Most VPNs do not forward ports, so other peers cannot connect to you. Downloads work, but you may upload to fewer peers. If your provider gives you a fixed forwarded port, enter it as the port for incoming connections. Port forwarding by Private Internet Access is not supported.
+- OpenVPN files cannot use `tap`, static keys, a proxy, one-time codes, password-protected private keys or modified versions of the protocol. WinTorrent says so when you add such a file. Scripts and commands in a file are never run.
+- IKEv2, L2TP, SSTP and the providers' own protocols, such as Lightway, are not supported.
+- If your VPN's own app is also connected, the torrent tunnel should run inside its tunnel, which is slower. This has not been tested.
 
 ## Features
 
@@ -39,6 +55,10 @@ Good to know:
 ### Not included
 
 I2P, WebTorrent, most of libtorrent's fine tuning options (this app uses another engine), flag pictures in the peer list, colour themes beyond light, dark and an accent colour, update checks, and languages other than English.
+
+## Download
+
+Releases are on the [releases page](https://github.com/JamesNMartin/WinTorrent/releases). Unpack the zip and start `WinTorrent.exe`. It needs 64-bit Windows 11. The app is not signed, so Windows may warn you the first time.
 
 ## Build and run
 
@@ -58,6 +78,12 @@ The release ends up in `artifacts/WinTorrent`. Start `artifacts/WinTorrent/WinTo
 
 Command line: `WinTorrent.exe [--data folder] [--minimized] [torrent files or links]`. Settings and torrents are kept in `%LOCALAPPDATA%\WinTorrent` unless `--data` says otherwise.
 
+### Publishing a release
+
+Change the version in `Directory.Build.props`, commit, and push a tag with the same version, such as `v0.4.0`. GitHub Actions then builds and tests the app and publishes the zip. You can also start the Build workflow by hand on the Actions tab.
+
+### Search plugins
+
 Search plugins need Python 3. A plugin is a program that runs with your rights, so only install ones you trust.
 
 ## Tests
@@ -66,13 +92,13 @@ Search plugins need Python 3. A plugin is a program that runs with your rights, 
 dotnet run --project tests/WinTorrent.Tests -- -parallelMode none
 ```
 
-The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, so they need WSL. Set `WINTORRENT_SLOW_TESTS=1` to include the test that waits for a key change. `WINTORRENT_ONLINE_TESTS=1` adds one that downloads the country list.
+The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, so they need WSL. The OpenVPN tests talk to a real OpenVPN server in WSL, too. Tests whose server is missing are skipped. Set `WINTORRENT_SLOW_TESTS=1` to include the test that waits for a key change. `WINTORRENT_ONLINE_TESTS=1` adds those that download the country list and the server lists of NordVPN and Private Internet Access.
 
 ## Layout
 
 | Folder | Content |
 | --- | --- |
-| `src/WinTorrent.Network` | WireGuard, the TCP/IP stack, DNS, proxies and the Mullvad client |
+| `src/WinTorrent.Network` | WireGuard, OpenVPN, the TCP/IP stack, DNS, proxies and the VPN services |
 | `src/WinTorrent.Core` | Torrent session, settings, feeds, search, automation and the web interface |
 | `src/WinTorrent.App` | The WinUI 3 app |
 | `third_party/MonoTorrent` | The BitTorrent engine, with the changes listed in its `PATCHES.md` |

@@ -1,0 +1,108 @@
+# Every push and pull request is built and tested, and the app can be downloaded from the run for a week.
+# A release is published when a version tag such as v0.4.0 is pushed, or when this workflow is started by hand
+# from the Actions tab. The version comes from Directory.Build.props, so change it there first.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release with the version in Directory.Build.props
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.event_name != 'workflow_dispatch' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Read the version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Directory.Build.props has no usable version: '$version'" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "The tag is $env:GITHUB_REF_NAME, but Directory.Build.props says $version. They have to match."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      # Tests that need a Linux VPN server are skipped here, because this machine has no WSL distribution.
+      - name: Test
+        run: dotnet run --project tests/WinTorrent.Tests -c Release -- -parallelMode none
+
+      - name: Publish the app
+        run: dotnet publish src/WinTorrent.App -c Release -p:Platform=x64 -r win-x64 --self-contained -o publish/WinTorrent
+
+      - name: Pack
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if (-not (Test-Path publish/WinTorrent/WinTorrent.exe)) { throw 'WinTorrent.exe was not built.' }
+          Copy-Item README.md, THIRD-PARTY-NOTICES.md publish/WinTorrent
+          $zip = "WinTorrent-$env:VERSION-win-x64.zip"
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive publish/WinTorrent "release/$zip" -CompressionLevel Optimal
+          $hash = (Get-FileHash "release/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content "release/$zip.sha256" "$hash  $zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WinTorrent-${{ steps.version.outputs.version }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: WinTorrent-${{ needs.build.outputs.version }}
+          path: release
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists. Raise the version in Directory.Build.props."
+            exit 1
+          fi
+          notes="Download the zip, unpack it anywhere and start WinTorrent.exe. It needs 64-bit Windows 11 and nothing else.
+
+          The app is not signed, so Windows may warn you the first time: choose More info, then Run anyway."
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "WinTorrent $VERSION" --notes "$notes" --generate-notes

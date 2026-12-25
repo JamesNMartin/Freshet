@@ -8,11 +8,19 @@ using System.Text;
 namespace WinTorrent.Network;
 
 /// <summary>A minimal A/AAAA resolver that asks the given servers over the given network, never through Windows.</summary>
-sealed class DnsResolver(ITorrentNetwork network, IPAddress[] servers)
+sealed class DnsResolver(ITorrentNetwork network, IPAddress[] initial)
 {
+    volatile IPAddress[] servers = initial;
+
     readonly ConcurrentDictionary<(string, ushort), (IPAddress[] Addresses, long Expires)> cache = new();
 
     public void Clear() => cache.Clear();
+
+    public void UseServers(IPAddress[] next)
+    {
+        servers = next;
+        cache.Clear();
+    }
 
     public async Task<IPAddress[]> ResolveAsync(string host, AddressFamily family, CancellationToken token)
     {
@@ -52,9 +60,10 @@ sealed class DnsResolver(ITorrentNetwork network, IPAddress[] servers)
 
     async Task<T> AskAsync<T>(string name, ushort type, Func<byte[], ushort, T?> parse, CancellationToken token) where T : struct
     {
-        for (var attempt = 0; attempt < 4; attempt++)
+        var asked = servers;
+        for (var attempt = 0; attempt < 4 && asked.Length > 0; attempt++)
         {
-            var server = servers[attempt % servers.Length];
+            var server = asked[attempt % asked.Length];
             var local = server.AddressFamily == AddressFamily.InterNetwork ? IPAddress.Any : IPAddress.IPv6Any;
             using var channel = network.BindUdp(new IPEndPoint(local, 0));
             var id = (ushort)RandomNumberGenerator.GetInt32(65536);

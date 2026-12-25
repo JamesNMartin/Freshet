@@ -15,6 +15,10 @@ The country list is downloaded by the app from DB-IP (https://db-ip.com) and is 
 
 WireGuard is a registered trademark of Jason A. Donenfeld. The WireGuard implementation here is independent and not endorsed by the WireGuard project.
 
+OpenVPN is a registered trademark of OpenVPN Inc. The OpenVPN client here is independent, contains no OpenVPN source code and is not endorsed by OpenVPN Inc. The names of VPN services belong to their owners and are only used to say what the app works with.
+
+`src/WinTorrent.Network/Vpn/pia-ca.crt` is the public certificate of Private Internet Access, taken from https://github.com/pia-foss/manual-connections (MIT). The app uses it to recognise that service's servers.
+
 ## MonoTorrent
 
 ```text

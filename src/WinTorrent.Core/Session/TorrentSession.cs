@@ -173,8 +173,8 @@ public sealed partial class TorrentSession : IAsyncDisposable
         if (!proxied && !blocked)
         {
             endpoints = endpoints.Add("ipv4", new IPEndPoint(IPAddress.Any, s.ListenPort));
-            if (network is not TunnelNetwork { IPv6: null })
-                endpoints = endpoints.Add("ipv6", new IPEndPoint(IPAddress.IPv6Any, s.ListenPort));
+            // A tunnel may gain or lose IPv6 when it changes server. Without it, this listener stays silent.
+            endpoints = endpoints.Add("ipv6", new IPEndPoint(IPAddress.IPv6Any, s.ListenPort));
         }
         var (down, up) = EffectiveLimits();
         var nodes = s.DhtNodes.Select(n => (Text: n, Colon: n.LastIndexOf(':'))).Where(n => n.Colon > 0 && ushort.TryParse(n.Text[(n.Colon + 1)..], out _))

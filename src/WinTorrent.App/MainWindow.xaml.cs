@@ -10,7 +10,7 @@ using WinTorrent.App.Controls;
 using WinTorrent.App.Views;
 using WinTorrent.Core;
 using WinTorrent.Core.Session;
-using WinTorrent.Network.Mullvad;
+using WinTorrent.Network.Vpn;
 
 namespace WinTorrent.App;
 
@@ -158,10 +158,10 @@ public sealed partial class MainWindow : Window
         var direct = App.Host.Settings.Network == NetworkMode.Direct;
         (VpnGlyph.Glyph, VpnText.Text, var brush) = direct ? ("\uE785", "No VPN", "CautionBrush") : status.State switch
         {
-            VpnState.Connected => ("\uE72E", $"{status.Relay?.City}, {status.Relay?.Country}", "GoodBrush"),
+            VpnState.Connected => ("\uE72E", status.Server?.Label ?? "", "GoodBrush"),
             VpnState.Connecting => ("\uE895", "Connecting", "CautionBrush"),
             VpnState.Reconnecting => ("\uE895", "Reconnecting", "CautionBrush"),
-            VpnState.SignedOut => ("\uE785", "Sign in to VPN", "CautionBrush"),
+            VpnState.SignedOut => ("\uE785", "Set up VPN", "CautionBrush"),
             _ => ("\uE785", "VPN off", "CautionBrush"),
         };
         VpnGlyph.Foreground = App.Brush(brush);
