@@ -1,12 +1,12 @@
 # Freshet privacy policy
 
-Last updated: 29 December 2026. Describes Freshet 0.6.0.
+Last updated: 29 December 2026. Describes Freshet 0.7.0.
 
 Freshet is a BitTorrent client for Windows. This policy says what it keeps on your computer, what it sends, and to whom.
 
 ## In short
 
-- The people who make Freshet receive nothing from the app. It has no account, no advertising, no analytics, no crash reporting and no update check, and we run no server that it talks to.
+- The people who make Freshet receive nothing from the app. It has no account, no advertising, no analytics and no crash reporting, and we run no server that it talks to. Its check for new versions asks GitHub.
 - Your settings, torrent list and VPN sign-ins stay on your computer.
 - BitTorrent is not anonymous. The trackers and peers of a torrent see an internet address and what is being shared. With the VPN on, that is the address of the VPN server. Without it, it is your own.
 - Freshet talks to other companies only to do what you use it for, such as signing in to your VPN service. They are listed below, and their own privacy policies apply to what they receive.
@@ -61,6 +61,7 @@ This traffic goes through the VPN tunnel. While the tunnel is down it is blocked
 | Name services: your VPN's, or Quad9 and Cloudflare if the VPN names none | Names of trackers and sites. If you turn on host names of peers, the addresses of peers | When needed |
 | Mullvad (`am.i.mullvad.net`) or Cloudflare (`www.cloudflare.com`) | A request with no content, which shows the address others see | After the tunnel connects |
 | DB-IP (`download.db-ip.com`) | A request for the country list. Peers are looked up on your computer, not at DB-IP | About once a month, while showing countries is on, which it is at first |
+| GitHub (`github.com`) | A request for the page of the latest release, which names the app Freshet but not your version | When Freshet starts and about once a day, while looking for new versions is on, which it is at first, and when you check by hand |
 | Feeds, tracker lists, search sites, search plugins and torrent links you add | The request, your search words, and any key or cookie you set for that site | When you use them |
 | Your mail server | Your sign-in and a message with the torrent's name, size and folder | If you set up mail |
 | DynDNS or No-IP, and `checkip.dyndns.org` | Your sign-in, host name and current address | If you set up dynamic DNS |
@@ -80,7 +81,7 @@ Freshet contains the Windows App SDK and .NET from Microsoft. Windows and these 
 ## Your choices
 
 - Remove a VPN on the VPN page. Its sign-in is deleted from your computer, and for Mullvad, Freshet also removes the device from your account.
-- Turn off DHT, peer exchange, local peer discovery, peer countries, feeds, mail, dynamic DNS and the web interface in Settings.
+- Turn off DHT, peer exchange, local peer discovery, peer countries, feeds, mail, dynamic DNS, the look for new versions and the web interface in Settings.
 - Delete everything by choosing "Also delete my settings, torrent list and VPN sign-ins" when you uninstall, or by deleting the data folder. If you leave that choice off, the data stays. Your downloaded files always stay.
 
 Because we receive no data about you, we have none to show, correct or delete. For data held by your VPN service or another company above, ask that company.
