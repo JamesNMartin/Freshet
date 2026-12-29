@@ -15,7 +15,7 @@ function Publish([string]$Project, [string]$Folder, [string[]]$More) {
 $app = Join-Path $work 'Freshet'
 Publish 'Freshet.App' $app @('-p:Platform=x64')
 if (-not (Test-Path "$app/Freshet.exe")) { throw 'Freshet.exe was not built.' }
-Copy-Item "$root/README.md", "$root/THIRD-PARTY-NOTICES.md" $app
+Copy-Item "$root/LICENSE", "$root/README.md", "$root/THIRD-PARTY-NOTICES.md" $app
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $payload = Join-Path $work 'program.zip'

@@ -111,4 +111,4 @@ The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, 
 | `src/Freshet.Setup` | The setup file: unpacks the app and starts its setup window |
 | `third_party/MonoTorrent` | The BitTorrent engine, with the changes listed in its `PATCHES.md` |
 
-Licences of the parts by others are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Freshet's own code is under the [MIT licence](LICENSE). Licences of the parts by others are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). What the app stores and sends is in the [privacy policy](PRIVACY.md).
