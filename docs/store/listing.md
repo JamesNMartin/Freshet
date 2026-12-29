@@ -7,7 +7,7 @@ Nothing here has been submitted. It leaves out the names of other torrent client
 | Field | Text |
 | --- | --- |
 | Product name | Freshet |
-| Category | Utilities & tools |
+| Category | Utilities + tools |
 | Price | Free |
 | Privacy policy | `https://github.com/JamesNMartin/Freshet/blob/main/PRIVACY.md`, once it is on `main` |
 | Website | `https://github.com/JamesNMartin/Freshet` |
