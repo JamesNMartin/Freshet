@@ -101,6 +101,8 @@ dotnet run --project tests/Freshet.Tests -- -parallelMode none
 
 The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, so they need WSL. The OpenVPN tests talk to a real OpenVPN server in WSL, too. Tests whose server is missing are skipped. Set `FRESHET_SLOW_TESTS=1` to include the test that waits for a key change. `FRESHET_ONLINE_TESTS=1` adds those that download the country list and the server lists of NordVPN and Private Internet Access.
 
+`tests/installer.ps1` runs the real setup program: it installs, updates from WinTorrent 0.5.0 and uninstalls. It deletes the settings in your account, so leave it to GitHub Actions, which runs it on every pull request and before every release.
+
 ## Layout
 
 | Folder | Content |

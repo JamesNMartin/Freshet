@@ -183,12 +183,12 @@ public sealed class Installation
                 Directory.Delete(path);
     }
 
-    /// <summary>A running program cannot delete its own file, so PowerShell, which every Windows has, waits for its end.</summary>
+    /// <summary>A running program cannot delete its own file, so PowerShell, which every Windows has, waits for its end. The window may stay open for as long as the user likes.</summary>
     static void DeleteAfterExit(string folder, List<string> files)
     {
         const string script = """
             $ErrorActionPreference = 'SilentlyContinue'
-            Wait-Process -Id $env:WT_PROCESS -Timeout 120
+            Wait-Process -Id $env:WT_PROCESS
             $files = @(Get-Content -LiteralPath $env:WT_FILES -Encoding UTF8 | ForEach-Object { Join-Path $env:WT_FOLDER $_ })
             for ($i = 0; $i -lt 30 -and $files.Count; $i++) {
               foreach ($f in $files) { Remove-Item -LiteralPath $f -Force }
