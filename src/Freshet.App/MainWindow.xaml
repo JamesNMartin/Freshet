@@ -48,14 +48,15 @@
 
         <Grid Grid.Row="2" Padding="16,4,12,6" ColumnSpacing="20">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="StateText" Style="{StaticResource Dim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="DiskText" Grid.Column="1" Style="{StaticResource Dim}" VerticalAlignment="Center" />
-            <TextBlock x:Name="DhtText" Grid.Column="2" Style="{StaticResource Dim}" VerticalAlignment="Center" />
-            <TextBlock x:Name="DownText" Grid.Column="3" Style="{StaticResource Dim}" VerticalAlignment="Center" />
-            <TextBlock x:Name="UpText" Grid.Column="4" Style="{StaticResource Dim}" VerticalAlignment="Center" />
-            <ToggleButton x:Name="Slow" Grid.Column="5" Padding="10,2" FontSize="12" Click="OnSlow" Content="Slow mode" ToolTipService.ToolTip="Use the alternative speed limits from Settings" />
+            <HyperlinkButton x:Name="UpdateLink" Grid.Column="1" Padding="6,2" FontSize="12" Visibility="Collapsed" Click="OnUpdate" ToolTipService.ToolTip="Open the release page in your browser" />
+            <TextBlock x:Name="DiskText" Grid.Column="2" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+            <TextBlock x:Name="DhtText" Grid.Column="3" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+            <TextBlock x:Name="DownText" Grid.Column="4" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+            <TextBlock x:Name="UpText" Grid.Column="5" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+            <ToggleButton x:Name="Slow" Grid.Column="6" Padding="10,2" FontSize="12" Click="OnSlow" Content="Slow mode" ToolTipService.ToolTip="Use the alternative speed limits from Settings" />
         </Grid>
 
         <Grid x:Name="LockScreen" Grid.RowSpan="3" Visibility="Collapsed" Background="{ThemeResource AcrylicBackgroundFillColorBaseBrush}">

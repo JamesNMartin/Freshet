@@ -139,6 +139,7 @@ public sealed partial class MainWindow : Window
         DiskText.Text = $"{Format.Size(t.FreeSpace)} free";
         Slow.IsChecked = t.AltSpeed;
         ShowVpn();
+        ShowUpdate();
         var title = App.Host.Settings.SpeedInTitle ? $"↓ {Format.Speed(t.DownloadSpeed, false)}  ↑ {Format.Speed(t.UploadSpeed, false)} - Freshet" : "Freshet";
         if (Title != title)
             Title = title;
@@ -168,6 +169,20 @@ public sealed partial class MainWindow : Window
         StateText.Text = App.Host.DescribeNetwork();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(VpnChip, StateText.Text);
         ToolTipService.SetToolTip(VpnChip, status.Message ?? StateText.Text);
+    }
+
+    void ShowUpdate()
+    {
+        var release = App.Host.Settings.CheckForUpdates ? App.Host.Updates.Available : null;
+        UpdateLink.Visibility = release is null ? Visibility.Collapsed : Visibility.Visible;
+        if (release is not null)
+            UpdateLink.Content = $"Freshet {release.Version} is available";
+    }
+
+    void OnUpdate(object sender, RoutedEventArgs e)
+    {
+        if (App.Host.Updates.Available is { } release)
+            Interop.OpenWeb(release.Page);
     }
 
     // ---- Navigation -------------------------------------------------------------------------------------------
@@ -389,7 +404,7 @@ public sealed partial class MainWindow : Window
     void Lock()
     {
         LockScreen.Visibility = Visibility.Visible;
-        Nav.IsEnabled = Bar.IsEnabled = Slow.IsEnabled = false;
+        Nav.IsEnabled = Bar.IsEnabled = Slow.IsEnabled = UpdateLink.IsEnabled = false;
         LockPassword.Focus(FocusState.Programmatic);
     }
 
@@ -402,7 +417,7 @@ public sealed partial class MainWindow : Window
         if (!right)
             return;
         LockScreen.Visibility = Visibility.Collapsed;
-        Nav.IsEnabled = Bar.IsEnabled = Slow.IsEnabled = true;
+        Nav.IsEnabled = Bar.IsEnabled = Slow.IsEnabled = UpdateLink.IsEnabled = true;
     }
 
     void OnLockKey(object sender, KeyRoutedEventArgs e)
