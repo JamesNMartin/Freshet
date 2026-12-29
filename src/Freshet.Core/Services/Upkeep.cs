@@ -9,10 +9,11 @@ using Freshet.Core.Session;
 
 namespace Freshet.Core.Services;
 
-/// <summary>Things fetched now and then in the background, always over the torrent network: country data, tracker lists and dynamic DNS.</summary>
+/// <summary>Things fetched now and then in the background, always over the torrent network: country data, tracker lists, dynamic DNS and news of a new version.</summary>
 public sealed partial class Upkeep : IAsyncDisposable
 {
     readonly TorrentSession session;
+    readonly UpdateCheck? updates;
     readonly string countryPath;
     readonly CancellationTokenSource stop = new();
     readonly ConcurrentDictionary<string, DateTimeOffset> waiting = new();
@@ -20,8 +21,9 @@ public sealed partial class Upkeep : IAsyncDisposable
     string? trackerSource, dnsLogin, dnsAddress, dnsRefused;
     Task loop = Task.CompletedTask;
 
-    public Upkeep(TorrentSession session, string dataDirectory)
+    public Upkeep(TorrentSession session, string dataDirectory, UpdateCheck? updates = null)
     {
+        this.updates = updates;
         this.session = session;
         countryPath = Path.Combine(dataDirectory, "countries.mmdb");
         session.CountryOf = address => session.Settings.ShowCountries ? countries?.Find(address) ?? "" : "";
@@ -37,6 +39,8 @@ public sealed partial class Upkeep : IAsyncDisposable
             do
             {
                 var s = session.Settings;
+                if (s.CheckForUpdates && updates is not null)
+                    await TryAsync("updates", TimeSpan.FromDays(1), TimeSpan.FromHours(1), "Could not look for a new version", () => updates.CheckAsync(stop.Token)).ConfigureAwait(false);
                 if (s.ShowCountries)
                     await TryAsync("countries", TimeSpan.FromDays(1), TimeSpan.FromHours(1), "Country data could not be updated", UpdateCountriesAsync).ConfigureAwait(false);
                 if (s.ExtraTrackersUrl != trackerSource)

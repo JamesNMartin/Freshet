@@ -9,7 +9,7 @@ It covers the feature set people know from qBittorrent, but it is original code 
 Set up your VPN on the VPN page. From then on:
 
 - **Only torrents use the tunnel.** WireGuard, OpenVPN and a small TCP/IP stack run inside the app. No network adapter is installed, no Windows routes change, and no administrator rights are needed. Your browser and other programs keep their normal connection.
-- **No tunnel means no traffic.** Peers, trackers, DHT, name lookups, feeds, search and mail all go through one network layer. When the tunnel is down, that layer refuses, instead of falling back to your own connection. You can switch this rule off on the VPN page.
+- **No tunnel means no traffic.** Peers, trackers, DHT, name lookups, feeds, search, mail and update checks all go through one network layer. When the tunnel is down, that layer refuses, instead of falling back to your own connection. You can switch this rule off on the VPN page.
 - **Your sign-ins and files are encrypted** with Windows DPAPI, so only your Windows user can read them.
 
 | Service | How to set it up |
@@ -51,16 +51,17 @@ Good to know:
 - A web interface, with an API that follows the qBittorrent Web API
 - Peer countries and host names, a built-in tracker, cookies for private sites, dynamic DNS, deleting to the Recycle Bin
 - Watched folders, running programs, mail, block lists, proxies, a lock password, finish actions
+- A daily look for a new version, which shows a link to its release page. It never downloads or installs anything, and can be turned off in Settings, under About
 
 ### Not included
 
-I2P, WebTorrent, most of libtorrent's fine tuning options (this app uses another engine), flag pictures in the peer list, colour themes beyond light, dark and an accent colour, update checks, and languages other than English.
+I2P, WebTorrent, most of libtorrent's fine tuning options (this app uses another engine), flag pictures in the peer list, colour themes beyond light, dark and an accent colour, installing updates by itself, and languages other than English.
 
 ## Download
 
 Releases are on the [releases page](../../releases). Freshet needs 64-bit Windows 11.
 
-- **Setup** installs for your account, without administrator rights. Run a newer one to update. Uninstall it in Windows Settings, under Apps. `--silent` asks nothing, and `--folder <folder>` chooses the place.
+- **Setup** installs for your account, without administrator rights. Run a newer one to update; Freshet shows a link when there is one. Uninstall it in Windows Settings, under Apps. `--silent` asks nothing, and `--folder <folder>` chooses the place.
 - **The zip** runs from any folder without installing. It uses the same settings as the installed app.
 
 Up to 0.5.0 the app was called WinTorrent. Freshet takes over its settings, torrents and VPN sign-ins the first time it starts, and its setup replaces an installed WinTorrent.

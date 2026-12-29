@@ -304,6 +304,105 @@ public sealed class ServiceTests : IDisposable
         Assert.Equal(["NL", "NL", ""], ((string[])["193.0.6.139", "2001:67c:2e8::1", "127.0.0.1"]).Select(a => session.CountryOf(IPAddress.Parse(a)))); // RIPE, in Amsterdam
     }
 
+    // ---- Update check -----------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("v0.6.0", "0.6.0")]
+    [InlineData("1.2", "1.2.0")]
+    [InlineData("v1.2.3.4", "1.2.3")]
+    [InlineData("v1.0.0-beta", null)]
+    [InlineData("nightly", null)]
+    [InlineData("", null)]
+    public void Release_tags_are_read(string tag, string? expected) => Assert.Equal(expected, UpdateCheck.ParseVersion(tag)?.ToString());
+
+    /// <summary>Answers every request with these header lines and counts them.</summary>
+    (string Address, Func<int> Requests) ServeRelease(Func<string, string> answer)
+    {
+        var requests = 0;
+        var port = Serve(async s =>
+        {
+            var path = (await LineAsync(s)).Split(' ')[1];
+            while (await LineAsync(s) is { Length: > 0 })
+            {
+            }
+            Interlocked.Increment(ref requests);
+            await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {answer(path)}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+        });
+        return ($"http://127.0.0.1:{port}/a/releases/latest", () => Volatile.Read(ref requests));
+    }
+
+    static string To(string target) => $"302 Found\r\nLocation: {target}";
+
+    [Theory(Timeout = 20_000)]
+    [InlineData("0.6.0.0", "v0.6.0", false)]
+    [InlineData("0.6.0.0", "v0.6.1", true)]
+    [InlineData("0.9.0.0", "v0.10.0", true)]
+    [InlineData("0.10.0.0", "v0.9.9", false)]
+    [InlineData("1.0.0.0", "v0.99.0", false)]
+    public async Task Only_a_newer_release_is_reported(string current, string tag, bool newer)
+    {
+        // The first redirect is what a renamed repository gives.
+        var (address, _) = ServeRelease(path => To(path == "/a/releases/latest" ? "/b/releases/latest" : "/b/releases/tag/" + tag));
+        await using var session = new TorrentSession(root, new AppSettings { SavePath = root }, Direct);
+        var updates = new UpdateCheck(session, address, Version.Parse(current));
+        var found = await updates.CheckAsync();
+        Assert.Equal(newer ? new NewRelease(Version.Parse(tag[1..]), address.Replace("/a/releases/latest", "/b/releases/tag/" + tag)) : null, found);
+        Assert.Equal(found, updates.Available);
+    }
+
+    [Theory(Timeout = 20_000)]
+    [InlineData("500 Broken")]
+    [InlineData("429 Too Many Requests")]
+    [InlineData("200 OK")]
+    [InlineData("302 Found\r\nLocation: /a/releases")]
+    [InlineData("302 Found\r\nLocation: /a/releases/tag/nightly")]
+    [InlineData("302 Found\r\nLocation: http://example.invalid/a/releases/tag/v9.0.0")]
+    public async Task A_failed_update_check_keeps_what_was_known(string failure)
+    {
+        var answer = To("/a/releases/tag/v2.0.0");
+        var (address, _) = ServeRelease(_ => answer);
+        await using var session = new TorrentSession(root, new AppSettings { SavePath = root }, Direct);
+        var updates = new UpdateCheck(session, address, new Version(1, 0, 0));
+        await updates.CheckAsync();
+        answer = failure;
+        Assert.True(await Record.ExceptionAsync(() => updates.CheckAsync()) is HttpRequestException or FormatException);
+        Assert.Equal(new Version(2, 0, 0), updates.Available?.Version);
+    }
+
+    [Fact(Timeout = 20_000)]
+    public async Task Update_checks_never_leave_without_the_tunnel()
+    {
+        var (address, requests) = ServeRelease(_ => To("/a/releases/tag/v2.0.0"));
+        await using var session = new TorrentSession(root, new AppSettings { SavePath = root, ShowCountries = false }, new BlockedNetwork("No tunnel."));
+        var updates = new UpdateCheck(session, address, new Version(1, 0, 0));
+        await Assert.ThrowsAsync<NetworkBlockedException>(() => updates.CheckAsync());
+        await using (var upkeep = new Upkeep(session, root, updates))
+        {
+            upkeep.Start();
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+        }
+        Assert.Equal((0, null), (requests(), updates.Available));
+    }
+
+    [Theory(Timeout = 20_000)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task Updates_are_looked_for_in_the_background_unless_switched_off(bool on, bool broken)
+    {
+        var (address, requests) = ServeRelease(_ => broken ? "500 Broken" : To("/a/releases/tag/v2.0.0"));
+        await using var session = new TorrentSession(root, new AppSettings { SavePath = root, ShowCountries = false, CheckForUpdates = on }, Direct);
+        var updates = new UpdateCheck(session, address, new Version(1, 0, 0));
+        await using (var upkeep = new Upkeep(session, root, updates))
+        {
+            upkeep.Start();
+            while (on && (broken ? requests() == 0 : updates.Available is null))
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+        }
+        Assert.Equal((on ? 1 : 0, on && !broken), (requests(), updates.Available is not null));
+    }
+
     // ---- Cookies and categories -------------------------------------------------------------------------------
 
     [Fact(Timeout = 20_000)]

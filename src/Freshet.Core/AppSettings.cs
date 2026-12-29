@@ -54,6 +54,7 @@ public sealed class AppSettings
     public bool SpeedInTitle { get; set; }
     public bool NotifyOnAdd { get; set; }
     public bool NotifyOnFinish { get; set; } = true;
+    public bool CheckForUpdates { get; set; } = true;
     public bool PreventSleepDownloading { get; set; } = true;
     public bool PreventSleepSeeding { get; set; }
     public DoubleClickAction DoubleClick { get; set; } = DoubleClickAction.StartOrStop;

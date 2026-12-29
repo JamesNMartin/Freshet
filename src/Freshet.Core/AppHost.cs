@@ -32,7 +32,8 @@ public sealed class AppHost : IAsyncDisposable
         Rss = new RssService(Session, dataDirectory);
         Search = new SearchService(Session, dataDirectory);
         Automation = new Automation(Session);
-        upkeep = new Upkeep(Session, dataDirectory);
+        Updates = new UpdateCheck(Session);
+        upkeep = new Upkeep(Session, dataDirectory, Updates);
         web = new WebServer(new WebContext(Session, Rss, Search, ApplySettingsAsync, () => ShutdownRequested?.Invoke(), () => new { state = Vpn.Status.State.ToString(), text = DescribeNetwork() }));
         Session.SettingsChanged += Save;
         Vpn.TunnelReplaced += () => _ = GuardAsync(() => ApplyNetworkAsync(), "The network could not be changed");
@@ -45,6 +46,7 @@ public sealed class AppHost : IAsyncDisposable
     public RssService Rss { get; }
     public SearchService Search { get; }
     public Automation Automation { get; }
+    public UpdateCheck Updates { get; }
     public AppSettings Settings => Session.Settings;
     public string? WebAddress => web.Address;
     public string? WebError { get; private set; }

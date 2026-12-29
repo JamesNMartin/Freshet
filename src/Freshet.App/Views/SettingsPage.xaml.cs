@@ -426,13 +426,22 @@ public sealed partial class SettingsPage : Page
 
     void About()
     {
-        Body.Children.Add(new TextBlock { Text = $"Freshet {typeof(AppHost).Assembly.GetName().Version!.ToString(3)}", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+        Body.Children.Add(new TextBlock { Text = $"Freshet {App.Host.Updates.Current}", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
         Body.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 12),
             Text = "A BitTorrent client for Windows 11 with a VPN tunnel of its own. It is an independent project, not affiliated with qBittorrent or any VPN provider. The BitTorrent engine is a modified copy of MonoTorrent, under the MIT licence. WireGuard is a registered trademark of Jason A. Donenfeld, and OpenVPN of OpenVPN Inc.",
         });
         Body.Children.Add(new HyperlinkButton { Content = "IP Geolocation by DB-IP", NavigateUri = new Uri("https://db-ip.com"), Padding = new(0), Margin = new(0, 0, 0, 12) });
+        Switch("Look for new versions", "Asks GitHub once a day, over the same connection as your torrents. Nothing is downloaded or installed.", s => s.CheckForUpdates, (s, v) => s.CheckForUpdates = v);
+        Act("Check for updates", App.Host.Updates.Available is { } known ? $"Freshet {known.Version} is available." : null, "Check now", async () =>
+        {
+            if (await App.Host.Updates.CheckAsync() is not { } release)
+                await App.Window.TellAsync("Freshet is up to date", $"{App.Host.Updates.Current} is the latest version.");
+            else if (await App.Window.ConfirmAsync($"Freshet {release.Version} is available", $"You have {App.Host.Updates.Current}. The release page opens in your browser, where you can download it.", "Open page"))
+                Interop.OpenWeb(release.Page);
+            Again();
+        });
         Act("Data folder", App.Host.DataDirectory, "Open", () => { Interop.OpenContent(App.Host.DataDirectory); return Task.CompletedTask; });
     }
 }
