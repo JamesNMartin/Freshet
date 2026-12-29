@@ -30,9 +30,9 @@ function Check([string]$What, $Passed) {
     $script:failed += $What
 }
 
-function WaitFor([scriptblock]$Condition, [int]$Seconds = 60) {
+function WaitFor([scriptblock]$Test, [int]$Seconds = 60) {
     $until = (Get-Date).AddSeconds($Seconds)
-    while (-not (& $Condition)) {
+    while (-not (& $Test)) {
         if ((Get-Date) -gt $until) { return $false }
         Start-Sleep -Milliseconds 300
     }
