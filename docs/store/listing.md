@@ -68,9 +68,7 @@ At most seven, 40 characters each and 21 different words in all.
 
 ## Licence terms
 
-Fill in the first sentence once a licence is chosen.
-
-> Freshet's own code is licensed under [LICENCE]. The app includes the Windows App SDK, © Microsoft Corporation, under the Microsoft Software License Terms. You may use those parts only as part of Freshet, and may not reverse engineer them, except where the law allows it, or distribute them on their own. They come without warranty from Microsoft. Notices for other included software are in THIRD-PARTY-NOTICES.md, which comes with the app.
+> Freshet's own code is licensed under the MIT licence. The app includes the Windows App SDK, © Microsoft Corporation, under the Microsoft Software License Terms. You may use those parts only as part of Freshet, and may not reverse engineer them, except where the law allows it, or distribute them on their own. They come without warranty from Microsoft. Notices for other included software are in THIRD-PARTY-NOTICES.md, which comes with the app.
 
 ## Notes for certification
 

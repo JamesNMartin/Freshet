@@ -2,7 +2,7 @@
 
 Checked on 29 December 2026 against version 0.6.0 and [Store Policies 7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies). Nothing has been submitted, bought or reserved. This is research, not legal advice.
 
-**Not yet.** If you go ahead, publish an MSIX package, because Microsoft then signs, hosts and updates it for free. The work left is that package, a licence, and a decision on two features. Torrent clients are not banned by name, but policy 11.8 forbids an app that "facilitates" illegal activity, so a reviewer has room to refuse.
+**Not yet.** If you go ahead, publish an MSIX package, because Microsoft then signs, hosts and updates it for free. The work left is that package and a decision on two features. Torrent clients are not banned by name, but policy 11.8 forbids an app that "facilitates" illegal activity, so a reviewer has room to refuse.
 
 ## Checklist
 
@@ -14,7 +14,7 @@ Checked on 29 December 2026 against version 0.6.0 and [Store Policies 7.20](http
 
 ### Only James can do
 
-- [ ] Choose a licence
+- [x] Choose a licence: MIT
 - [ ] Decide whether the Store version keeps the NordVPN and other VPN sign-ins, and the search plugins
 - [ ] Read the privacy policy and say whether "Freshet contributors" and public GitHub issues are right as the name and contact
 - [ ] Open a free developer account, which asks for a government ID and a selfie
@@ -59,7 +59,7 @@ In the 0.6.0 release, 19 program files have no signature: the setup, `Freshet.ex
 | Option | Cost | Catch |
 | --- | --- | --- |
 | Microsoft Artifact Signing | About $10 a month | Individuals must be [in the US or Canada](https://learn.microsoft.com/azure/trusted-signing/quickstart). Easiest from GitHub Actions |
-| [Certum Open Source](https://shop.certum.eu/open-source-code-signing-on-simplysign.html) | €49 per certificate | Uses a phone app for codes, so harder to automate. For open source, so pick a licence first |
+| [Certum Open Source](https://shop.certum.eu/open-source-code-signing-on-simplysign.html) | €49 per certificate | Uses a phone app for codes, so harder to automate. For open source only |
 | [SignPath Foundation](https://signpath.org/terms) | Free | Wants an open source licence and no closed parts. Windows App SDK is closed, so ask first |
 | Ordinary certificate (OV) | [About $150 to $300 a year](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), often more | Key must be on a token or in a cloud service |
 | EV certificate | $400 a year or more | No longer avoids the SmartScreen warning, so not worth it |
@@ -68,16 +68,16 @@ In the 0.6.0 release, 19 program files have no signature: the setup, `Freshet.ex
 
 ## Licence
 
-The repository is public but has no licence, so by default nobody else may copy, change or share the code.
+James chose MIT on 29 December 2026. It is in [LICENSE](../../LICENSE) and covers Freshet's own code. The options were:
 
 | Licence | Fit |
 | --- | --- |
-| **MIT (recommended)** | Same as MonoTorrent and nearly every other part. Short, and lets anyone reuse the code, including in closed apps |
+| **MIT (chosen)** | Same as MonoTorrent and nearly every other part. Short, and lets anyone reuse the code, including in closed apps |
 | Apache 2.0 | Also fits. Adds a patent grant and asks people to note their changes |
 | GPL 3.0 | Keeps copies open, but conflicts with the Windows App SDK terms unless you add an exception. Those terms forbid putting Microsoft's files under a licence that demands their source |
 | None | Allowed by the Store. Rules out Certum Open Source and SignPath |
 
-Two gaps to close whichever you pick:
+Two gaps are still open:
 
 - `THIRD-PARTY-NOTICES.md` has the full licence text for MonoTorrent, Mono.Nat and ReusableTasks only. MIT also asks for the notice of BouncyCastle, WinUI.TableView, the Community Toolkit and .NET.
 - The Windows App SDK licence, section 3(b), wants end users to accept terms that protect Microsoft's files. The licence field of the listing does that for the Store, but the GitHub download has nothing.
