@@ -721,7 +721,7 @@ namespace MonoTorrent.Client
             // should be set to 'true' for each piece as all files are being downloaded.
             Files = Torrent.Files.Select (file => {
                 // Generate the paths when 'UsePartialFiles' is enabled.
-                var paths = TorrentFileInfo.GetNewPaths (Path.Combine (ContainingDirectory, TorrentFilePathEscaper.PathAndFileNameEscape (file.Path)), usePartialFiles: true, isComplete: true);
+                var paths = TorrentFileInfo.GetNewPaths (PathValidator.Combine (ContainingDirectory, TorrentFilePathEscaper.PathAndFileNameEscape (file.Path)), usePartialFiles: true, isComplete: true);
                 var downloadCompleteFullPath = paths.completePath;
                 var downloadIncompleteFullPath = paths.incompletePath;
 

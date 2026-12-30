@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using MonoTorrent;
+using MonoTorrent.BEncoding;
 using MonoTorrent.Client;
 using Peerwave.Core;
 using Peerwave.Core.Session;
@@ -230,5 +231,108 @@ public sealed class SessionTests(ITestOutputHelper log) : IDisposable
         session.Start(ids[2], force: true);
         await Until(() => session.Find(ids[2]) is { Forced: true, Status: TorrentStatus.FetchingMetadata }, "the forced start");
         await Assert.ThrowsAsync<DuplicateTorrentException>(() => session.AddMagnetAsync($"magnet:?xt=urn:btih:{new string('a', 40)}"));
+    }
+
+    // ---- Torrents that must be refused ------------------------------------------------------------------------
+
+    static byte[] Hostile(string format, params string[] path)
+    {
+        var info = new BEncodedDictionary { ["name"] = new BEncodedString("x"), ["piece length"] = new BEncodedNumber(16384) };
+        var hash = new BEncodedString(new byte[20]);
+        switch (format)
+        {
+            case "single":
+                (info["name"], info["length"], info["pieces"]) = (new BEncodedString(path[0]), new BEncodedNumber(5), hash);
+                break;
+            case "multiple":
+                var parts = new BEncodedList();
+                parts.AddRange(path.Select(p => new BEncodedString(p)));
+                (info["files"], info["pieces"]) = (new BEncodedList { new BEncodedDictionary { ["length"] = new BEncodedNumber(5), ["path"] = parts } }, hash);
+                break;
+            default:
+                var node = new BEncodedDictionary { [""] = new BEncodedDictionary { ["length"] = new BEncodedNumber(5), ["pieces root"] = new BEncodedString(new byte[32]) } };
+                foreach (var part in path.Reverse())
+                    node = new BEncodedDictionary { [part] = node };
+                (info["meta version"], info["file tree"]) = (new BEncodedNumber(2), node);
+                break;
+        }
+        return new BEncodedDictionary { ["info"] = info }.Encode();
+    }
+
+    public static TheoryData<string> UnsafeNames =>
+    [
+        "../out.txt", "..\\out.txt", "../../a/out.txt", "a/../../out.txt", "a\\..\\..\\out.txt", "a/..\\../out.txt", "a\\../..\\out.txt",
+        "/out.txt", "\\out.txt", "\\\\host\\share\\out.txt", "//host/share/out.txt", "C:\\out.txt", "C:/out.txt", "C:out.txt", "..", ".. /out.txt", "a/..", "",
+    ];
+
+    [Theory]
+    [MemberData(nameof(UnsafeNames))]
+    public void File_names_cannot_leave_the_download_folder(string name)
+    {
+        foreach (var format in (string[])["single", "multiple", "v2"])
+        {
+            Assert.ThrowsAny<Exception>(() => Torrent.Load(Hostile(format, name).AsSpan()));
+            Assert.False(Torrent.TryLoad(new MemoryStream(Hostile(format, name)), out _));
+        }
+    }
+
+    [Fact]
+    public void File_names_split_over_folders_cannot_leave_the_download_folder()
+    {
+        foreach (var format in (string[])["multiple", "v2"])
+        {
+            Assert.Throws<TorrentException>(() => Torrent.Load(Hostile(format, "..", "out.txt").AsSpan()));
+            Assert.Throws<TorrentException>(() => Torrent.Load(Hostile(format, "a", "..", "..", "out.txt").AsSpan()));
+        }
+    }
+
+    [Theory]
+    [InlineData("film.mkv")]
+    [InlineData("..hidden")]
+    [InlineData("wait...what.txt")]
+    [InlineData(".profile")]
+    [InlineData("Part 1: the start.mkv")]
+    public void Ordinary_file_names_are_accepted(string name)
+    {
+        foreach (var format in (string[])["single", "multiple", "v2"])
+            Assert.Equal(name, Torrent.Load(Hostile(format, name).AsSpan()).Files[0].Path);
+    }
+
+    [Fact]
+    public void Paths_are_kept_inside_their_folder()
+    {
+        var folder = Path.Combine(root, "files");
+        Assert.Equal(Path.Combine(folder, "a", "b.txt"), TorrentSession.PathInside(folder, Path.Combine("a", "b.txt")));
+        Assert.Equal(Path.Combine(Path.GetPathRoot(root)!, "b.txt"), TorrentSession.PathInside(Path.GetPathRoot(root)!, "b.txt"));
+        foreach (var path in (string[])[Path.Combine("..", "b.txt"), Path.Combine("..", "files2", "b.txt"), Path.Combine(root, "b.txt"), Path.Combine("a", "..", "..", "b.txt"), ""])
+            Assert.Throws<InvalidDataException>(() => TorrentSession.PathInside(folder, path));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task A_refused_torrent_leaves_nothing_behind()
+    {
+        var settings = Settings("refused");
+        var data = Path.Combine(root, "refused", "data");
+        await using var session = new TorrentSession(data, settings, new DirectNetwork());
+        await session.StartAsync();
+        await Assert.ThrowsAsync<TorrentException>(() => session.AddFileAsync(Hostile("single", "../out.txt")));
+        Assert.Empty(session.Torrents);
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(root, "refused"), "*.torrent", SearchOption.AllDirectories));
+        Assert.False(File.Exists(Path.Combine(root, "refused", "out.txt")));
+    }
+
+    [Theory]
+    [InlineData('l')]
+    [InlineData('d')]
+    public void Deeply_nested_data_is_refused(char kind)
+    {
+        byte[] Nested(int depth) => System.Text.Encoding.ASCII.GetBytes("d1:a" + string.Concat(Enumerable.Repeat(kind == 'l' ? "l" : "d1:a", depth)) + (kind == 'l' ? "" : "i1e") + new string('e', depth) + "e");
+        Assert.NotNull(BEncodedValue.Decode(Nested(100)));
+        Assert.NotNull(BEncodedValue.Decode(new MemoryStream(Nested(100))));
+        var bad = Nested(100_000);
+        Assert.Throws<BEncodingException>(() => BEncodedValue.Decode(bad));
+        Assert.Throws<BEncodingException>(() => BEncodedValue.Decode(new MemoryStream(bad)));
+        Assert.Throws<TorrentException>(() => Torrent.Load(bad.AsSpan()));
+        Assert.Throws<TorrentException>(() => Torrent.Load(new MemoryStream(bad)));
     }
 }

@@ -486,6 +486,15 @@ namespace MonoTorrent
                 Files = v2Files;
             }
 
+            // Every format and layout ends up here, so none of them can skip this.
+            foreach (var file in Files) {
+                try {
+                    PathValidator.Validate (file.Path);
+                } catch (ArgumentException ex) {
+                    throw new TorrentException ($"This torrent has an unsafe file name. {ex.Message}", ex);
+                }
+            }
+
             Size = Files.Select (f => f.Length + f.Padding).Sum ();
             if (Size == 0)
                 throw new InvalidOperationException ("This torrent does not contain any files with non-zero length. There's nothing to download.");
@@ -658,9 +667,6 @@ namespace MonoTorrent
                 if (tup.path == null)
                     // FIXME: Log invalid paths somewhere?
                     continue;
-
-                // Ensure path is valid
-                PathValidator.Validate (tup.path);
 
                 // If this is *not* a padding file, ensure it is sorted alphabetically higher than the last non-padding file
                 // when loading a hybrid torrent.

@@ -28,3 +28,6 @@ Upstream bugs fixed here:
 | `TorrentManager.cs` | Peers that supplied a magnet's metadata had to wait 10 seconds before being used for the download |
 | `Utp/UtpPeerConnection.cs`, `UtpConnectionListener.cs` | Closing a uTP connection told the other side nothing, so it refused to be reconnected to until its timeout |
 | `MonoTorrent.Client/.../TrackerTier.cs` | Seed and peer counts sent with an announce were parsed and then ignored, so a tracker without scrape support showed none |
+| `BEncodeDecoder.*.cs` | Lists and dictionaries could be nested without a limit, which ended the process. The limit is 256, as in `BEncodeReader` |
+| `PathValidator.cs`, `Torrent.cs`, `TorrentManager.cs`, `DiskManager.cs` | File names were only checked in some torrent formats and not for every kind of path. All are checked now, and the resulting path has to be inside the torrent's folder |
+| `MetadataMode.cs` | Metadata that matched the magnet link but could not be used was downloaded again without end. It is an error now |
