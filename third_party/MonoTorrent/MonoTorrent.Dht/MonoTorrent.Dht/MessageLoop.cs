@@ -414,9 +414,7 @@ namespace MonoTorrent.Dht
             ReadOnlyMemory<byte> response;
             if (Engine.TokenManager.VerifyToken (node, rawResponse.Request.Token)) {
                 var infoHash = new NodeId (rawResponse.Request.InfoHash);
-                if (!Engine.Torrents.ContainsKey (infoHash))
-                    Engine.Torrents.Add (infoHash, new List<Node> ());
-                Engine.Torrents[infoHash].Add (node);
+                Engine.Torrents.Add (infoHash, node, Engine.Uptime);
                 response = KrpcMessageEncoder.EncodeAnnouncePeerResponse (rawResponse.TransactionId, Engine.LocalId);
             } else {
                 response = KrpcMessageEncoder.EncodeError (rawResponse.TransactionId, (int) ErrorCode.ProtocolError, "Invalid or expired token received"u8);
@@ -442,9 +440,10 @@ namespace MonoTorrent.Dht
             Span<byte> token = stackalloc byte[Engine.TokenManager.TokenLength];
             Engine.TokenManager.TryGenerateToken (node, token, out _);
             var infoHash = new NodeId (rawResponse.Request.InfoHash);
-            if (Engine.Torrents.ContainsKey (infoHash)) {
+            var peers = Engine.Torrents.Get (infoHash, Engine.Uptime);
+            if (peers.Count > 0) {
                 var list = new BEncodedList ();
-                foreach (Node n in Engine.Torrents[infoHash])
+                foreach (Node n in peers)
                     list.Add (n.CompactEndPoint ());
                 response = KrpcMessageEncoder.EncodeGetPeersResponseValues (rawResponse.TransactionId, Engine.LocalId, token, list.Encode ());
             } else {

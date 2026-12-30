@@ -92,7 +92,25 @@ Change the version in `Directory.Build.props` and push to `main`. GitHub Actions
 
 ### Search plugins
 
-Search plugins need Python 3. A plugin is a program that runs with your rights, so only install ones you trust.
+Search plugins need Python 3. A plugin is a program that runs with your rights, so only install ones you trust. Plugins are only downloaded from `https` addresses.
+
+### Web interface
+
+Whoever signs in can save downloads only in folders you chose in the app: those for downloads, categories, feeds and watched folders, and the ones you list in Settings, under Remote access. Everything inside them is allowed too, so don't list a whole system drive.
+
+To use it from other devices, create a certificate on the same page. Without one, the password crosses your network unencrypted.
+
+### Running a program
+
+Settings can start a program when a torrent is added or finished. `%N`, `%F` and the others are filled in as single arguments. Where they would be read as commands, as in `cmd`, batch files, `powershell -Command` or `bash -c`, special characters are replaced with `_`, because a torrent's name is chosen by strangers. Scripts can read the unchanged values from these variables instead:
+
+`PEERWAVE_NAME`, `PEERWAVE_CATEGORY`, `PEERWAVE_TAGS`, `PEERWAVE_PATH`, `PEERWAVE_SAVE_PATH`, `PEERWAVE_SIZE`, `PEERWAVE_TRACKER`, `PEERWAVE_HASH_V1`, `PEERWAVE_HASH_V2`, `PEERWAVE_ID`
+
+In PowerShell that is `$env:PEERWAVE_NAME`. Don't use `%PEERWAVE_NAME%` in a batch file: `cmd` would run commands inside it.
+
+### Packages
+
+`packages.lock.json` lists every NuGet package with its hash, and GitHub Actions builds with nothing else. After changing a package, run `dotnet restore` and commit the changed lock files.
 
 ## Tests
 

@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Logging;
 using Peerwave.Core.Rss;
@@ -47,6 +48,8 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
             throw new InvalidOperationException("Set a password before turning on the web interface.");
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
+        if (IsExposed(s))
+            Log.Warn("The web interface can be reached from the network without encryption. Create a certificate in Settings, under Remote access.");
         var certificate = s.WebCertificatePath.Length == 0 ? null : X509CertificateLoader.LoadPkcs12FromFile(s.WebCertificatePath, s.WebCertificatePassword);
         builder.WebHost.UseKestrelCore().ConfigureKestrel(k =>
         {
@@ -70,6 +73,33 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
         app = next;
         Address = $"{(certificate is null ? "http" : "https")}://{(s.WebAddress is "" or "*" or "0.0.0.0" or "::" ? "localhost" : s.WebAddress)}:{s.WebPort}";
         Log.Info($"The web interface is at {Address}");
+    }
+
+    /// <summary>Whether passwords and traffic can cross the network in the clear.</summary>
+    public static bool IsExposed(AppSettings s) => s.WebCertificatePath.Length == 0 && !(IPAddress.TryParse(s.WebAddress, out var address) && IPAddress.IsLoopback(address));
+
+    /// <summary>
+    /// Makes a certificate for this computer. Nobody vouches for it, so browsers warn on the first visit. The fingerprint
+    /// tells whether it is the right one.
+    /// </summary>
+    public static (string Password, string Fingerprint) CreateCertificate(string path)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var name = new X500DistinguishedNameBuilder();
+        name.AddCommonName("Peerwave on " + Environment.MachineName);
+        var request = new CertificateRequest(name.Build(), key, HashAlgorithmName.SHA256);
+        var names = new SubjectAlternativeNameBuilder();
+        foreach (var host in (string[])["localhost", Environment.MachineName, Environment.MachineName + ".local"])
+            names.AddDnsName(host);
+        names.AddIpAddress(IPAddress.Loopback);
+        request.CertificateExtensions.Add(names.Build());
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false)); // only for servers
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(820)); // Apple devices refuse more than 825
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        File.WriteAllBytes(path, certificate.Export(X509ContentType.Pkcs12, password));
+        return (password, string.Join(':', certificate.GetCertHash(HashAlgorithmName.SHA256).Select(b => b.ToString("X2"))));
     }
 
     public async Task StopAsync()
@@ -121,11 +151,13 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
             return;
         }
 
-        var parameters = await ReadAsync(http.Request).ConfigureAwait(false);
+        // Until someone has signed in, only a name and a password are read.
         var action = path["/api/v2/".Length..];
         if (action == "auth/login")
         {
-            await LoginAsync(http, parameters).ConfigureAwait(false);
+            if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+                size.MaxRequestBodySize = 16 << 10;
+            await LoginAsync(http).ConfigureAwait(false);
             return;
         }
         if (Authorise(http) is not { } session)
@@ -146,7 +178,7 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
             http.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
             return;
         }
-        await RespondAsync(http, action, parameters, session).ConfigureAwait(false);
+        await RespondAsync(http, action, await ReadAsync(http.Request).ConfigureAwait(false), session).ConfigureAwait(false);
     }
 
     static readonly System.Buffers.SearchValues<char> HeaderName = System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
@@ -298,7 +330,7 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
         return NeedsNoPassword(http) ? sessions.GetOrAdd("local", _ => new WebSession(null)) : null;
     }
 
-    async Task LoginAsync(HttpContext http, WebParameters parameters)
+    async Task LoginAsync(HttpContext http)
     {
         var client = ClientOf(http);
         if (!HttpMethods.IsPost(http.Request.Method))
@@ -312,6 +344,7 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
             await http.Response.WriteAsync("Too many failed attempts. Try again later.").ConfigureAwait(false);
             return;
         }
+        var parameters = await ReadAsync(http.Request).ConfigureAwait(false);
         // The password is always checked, so the time taken does not reveal whether the name was right.
         if (!Passwords.Verify(parameters["password"], Settings.WebPasswordHash) | parameters["username"] != Settings.WebUser)
         {
@@ -319,7 +352,7 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
             await http.Response.WriteAsync("Fails.").ConfigureAwait(false);
             return;
         }
-        failures.TryRemove(client, out _);
+        failures.TryRemove(BlockOf(client), out _);
         foreach (var (key, old) in sessions)
             if (old.Id is not null && DateTimeOffset.UtcNow - old.LastUsed > TimeSpan.FromSeconds(Math.Max(60, Settings.WebSessionSeconds)))
                 sessions.TryRemove(key, out _);
@@ -329,12 +362,24 @@ public sealed class WebServer(WebContext context) : IAsyncDisposable
         await http.Response.WriteAsync("Ok.").ConfigureAwait(false);
     }
 
-    bool IsBanned(IPAddress client) => failures.TryGetValue(client, out var f) && f.Failures >= Math.Max(1, Settings.WebMaxFailures) && f.Until > DateTimeOffset.UtcNow;
+    /// <summary>What a lockout counts by. One IPv6 connection usually has 2^64 addresses to choose from, so that whole block counts as one.</summary>
+    internal static IPAddress BlockOf(IPAddress client)
+    {
+        if (client.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6)
+            return client;
+        var bytes = client.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return new IPAddress(bytes);
+    }
+
+    bool IsBanned(IPAddress client) => failures.TryGetValue(BlockOf(client), out var f) && f.Failures >= Math.Max(1, Settings.WebMaxFailures) && f.Until > DateTimeOffset.UtcNow;
 
     void Fail(IPAddress client)
     {
         var until = DateTimeOffset.UtcNow.AddSeconds(Math.Max(1, Settings.WebBanSeconds));
-        var now = failures.AddOrUpdate(client, (1, until), (_, f) => f.Until < DateTimeOffset.UtcNow ? (1, until) : (f.Failures + 1, until));
+        foreach (var old in failures.Where(f => f.Value.Until < DateTimeOffset.UtcNow))
+            failures.TryRemove(old);
+        var now = failures.AddOrUpdate(BlockOf(client), (1, until), (_, f) => f.Until < DateTimeOffset.UtcNow ? (1, until) : (f.Failures + 1, until));
         if (now.Failures == Math.Max(1, Settings.WebMaxFailures))
             Log.Warn($"{client} was locked out of the web interface after {now.Failures} failed attempts");
     }

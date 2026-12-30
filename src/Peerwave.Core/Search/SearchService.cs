@@ -178,6 +178,8 @@ public sealed partial class SearchService(TorrentSession session, string dataDir
     public async Task<SearchPlugin> InstallPluginAsync(string source, CancellationToken token = default)
     {
         var web = Uri.TryCreate(source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+        if (web && uri!.Scheme != "https")
+            throw new ArgumentException("Plugins are only downloaded from https addresses. With http, anyone along the way could replace the program.");
         var name = Path.GetFileNameWithoutExtension(web ? uri!.AbsolutePath : source);
         if (!PluginName().IsMatch(name))
             throw new ArgumentException("A search plugin is a .py file whose name is a single word.");

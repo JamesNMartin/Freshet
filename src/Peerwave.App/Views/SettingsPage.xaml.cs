@@ -326,9 +326,10 @@ public sealed partial class SettingsPage : Page
     {
         var (address, error) = (App.Host.WebAddress, App.Host.WebError);
         webStatus.IsOpen = address is not null || error is not null;
-        webStatus.Severity = error is null ? InfoBarSeverity.Success : InfoBarSeverity.Error;
+        var exposed = error is null && WebServer.IsExposed(S);
+        webStatus.Severity = error is not null ? InfoBarSeverity.Error : exposed ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
         webStatus.Title = error is null ? "The web interface is running" : "The web interface is not running";
-        webStatus.Message = error ?? address ?? "";
+        webStatus.Message = error ?? (exposed ? $"{address}. Without a certificate, the password crosses your network unencrypted." : address ?? "");
         webStatus.ActionButton = error is null && address is not null ? new HyperlinkButton { Content = "Open", NavigateUri = new(address) } : null;
     }
 
@@ -376,10 +377,18 @@ public sealed partial class SettingsPage : Page
         Head("Network");
         Text("Listen on", "127.0.0.1 allows only this computer. Use 0.0.0.0 to reach it from your home network.", s => s.WebAddress, (s, v) => { if (v is "*" || System.Net.IPAddress.TryParse(v, out _)) s.WebAddress = v; });
         Number("Port", null, s => s.WebPort, (s, v) => s.WebPort = (int)v, 1, 65535);
+        Act("Encrypt the connection", "Makes a certificate for this computer. Browsers warn about it on the first visit, and other apps may have to be told to accept it.", "Create certificate", async () =>
+        {
+            var path = Path.Combine(App.Host.DataDirectory, "web-certificate.pfx");
+            var (password, fingerprint) = WebServer.CreateCertificate(path);
+            await NowAsync(s => (s.WebCertificatePath, s.WebCertificatePassword) = (path, password));
+            await App.Window.TellAsync("The certificate was created", $"The web interface now needs an address that starts with https.\n\nWhen a browser warns you, compare the certificate's SHA-256 fingerprint before you continue:\n\n{fingerprint}");
+        });
         PathRow("HTTPS certificate", "A .pfx file. Without one, the password crosses your network unencrypted.", s => s.WebCertificatePath, (s, v) => s.WebCertificatePath = v, folder: false, ".pfx", ".p12");
         Secret("Certificate password", null, s => s.WebCertificatePassword, (s, v) => s.WebCertificatePassword = v);
         Lines("Extra host names", "Only needed behind a reverse proxy or with your own domain.", s => s.WebHostNames, (s, v) => s.WebHostNames = v);
         Head("Protection");
+        Lines("Folders it may save in", "One per line. The folders you chose for downloads, categories, feeds and watched folders are always allowed. Every other folder is refused.", s => s.WebSaveFolders, (s, v) => s.WebSaveFolders = [.. v.Where(Path.IsPathFullyQualified)]);
         Switch("No password from this computer", null, s => s.WebBypassLocalhost, (s, v) => s.WebBypassLocalhost = v);
         Lines("Networks that need no password", "Such as 192.168.1.0/24, one per line. Everyone there gets full control.", s => s.WebTrustedNetworks, (s, v) => s.WebTrustedNetworks = v);
         Lines("Trusted reverse proxies", "Addresses whose X-Forwarded-For header is believed, one per line.", s => s.WebTrustedProxies, (s, v) => s.WebTrustedProxies = v);
@@ -397,6 +406,7 @@ public sealed partial class SettingsPage : Page
         Text("When a torrent is added", null, s => s.RunOnAdded, (s, v) => s.RunOnAdded = v, "\"C:\\Tools\\script.exe\" \"%N\"", 380);
         Text("When a download finishes", null, s => s.RunOnFinished, (s, v) => s.RunOnFinished = v, "\"C:\\Tools\\script.exe\" \"%F\"", 380);
         Body.Children.Add(Ui.Dim(help));
+        Body.Children.Add(Ui.Dim("Where a value could be read as a command, as in cmd or powershell -Command, its special characters become _. Scripts find the unchanged values in variables such as PEERWAVE_NAME and PEERWAVE_PATH."));
         Head("Watched folders");
         foreach (var folder in S.WatchFolders)
             Act(folder.Path, folder.Category.Length > 0 ? $"Category: {folder.Category}" : "Torrent files put here are added and then deleted.", "Remove", () => NowAsync(s => s.WatchFolders.RemoveAll(f => f.Path == folder.Path)));

@@ -5,7 +5,7 @@ using Peerwave.Core.Session;
 namespace Peerwave.Core.Services;
 
 /// <summary>Everything that happens by itself: watched folders, commands, mail and keeping the computer awake.</summary>
-public sealed class Automation : IAsyncDisposable
+public sealed partial class Automation : IAsyncDisposable
 {
     readonly TorrentSession session;
     readonly CancellationTokenSource stop = new();
@@ -72,6 +72,8 @@ public sealed class Automation : IAsyncDisposable
             var start = new ProcessStartInfo(parts[0]) { UseShellExecute = false, CreateNoWindow = false };
             foreach (var argument in parts.Skip(1))
                 start.ArgumentList.Add(argument);
+            foreach (var (name, value) in Variables(torrent))
+                start.Environment[name] = value;
             Process.Start(start)?.Dispose();
             Log.Info($"Started {Path.GetFileName(parts[0])} for \"{torrent.Name}\"");
         }
@@ -81,16 +83,80 @@ public sealed class Automation : IAsyncDisposable
         }
     }
 
+    /// <summary>The unchanged values, for scripts. Nothing interprets these on the way.</summary>
+    internal static Dictionary<string, string> Variables(TorrentSnapshot t) => new Dictionary<string, string>
+    {
+        ["PEERWAVE_NAME"] = t.Name, ["PEERWAVE_CATEGORY"] = t.Category, ["PEERWAVE_TAGS"] = string.Join(',', t.Tags), ["PEERWAVE_PATH"] = t.ContentPath, ["PEERWAVE_SAVE_PATH"] = t.SavePath,
+        ["PEERWAVE_SIZE"] = t.TotalSize.ToString(), ["PEERWAVE_TRACKER"] = t.Tracker, ["PEERWAVE_HASH_V1"] = t.HashV1 ?? "", ["PEERWAVE_HASH_V2"] = t.HashV2 ?? "", ["PEERWAVE_ID"] = t.Id,
+    }.ToDictionary(v => v.Key, v => v.Value.Replace("\0", ""));
+
+    /// <summary>What reads an argument after it has been filled in.</summary>
+    enum Reader { Program, Batch, Code }
+
+    static string ProgramName(string part) => part[(part.LastIndexOfAny(['\\', '/']) + 1)..].ToLowerInvariant() is var file && file.EndsWith(".exe", StringComparison.Ordinal) ? file[..^4] : file;
+
     /// <summary>
-    /// Splits the template first and fills it in afterwards, so a torrent's name can never add arguments. Batch files are read by
-    /// cmd.exe, which interprets more than quotes, so those also lose its special characters.
+    /// Most programs take an argument as it is. A command prompt or a language told to run its argument as code would also run
+    /// whatever a torrent's name contains. The words before the argument tell which it is, also when one program starts another.
+    /// </summary>
+    static Reader ReaderOf(List<string> before)
+    {
+        bool batch = false, code = false;
+        var language = "";
+        foreach (var word in before.SelectMany((p, i) => i == 0 || !p.Contains(' ') ? [p] : (string[])[p, .. p.Split(' ', StringSplitOptions.RemoveEmptyEntries)]))
+        {
+            var name = ProgramName(word);
+            if (name is "wsl" or "ssh")
+                return Reader.Code; // these hand their arguments to another shell
+            if (name is "cmd" || name.EndsWith(".bat", StringComparison.Ordinal) || name.EndsWith(".cmd", StringComparison.Ordinal))
+                batch = true;
+            else if (name is "powershell" or "pwsh")
+                return ReadsCode(before[(before.FindIndex(p => p.Contains(word)) + 1)..]) ? Reader.Code : batch ? Reader.Batch : Reader.Program;
+            else if (name is "bash" or "sh" or "zsh" or "python" or "pythonw" or "python3" or "py" or "node" or "perl" or "ruby" or "php")
+                language = name;
+            else if (language.Length > 0 && (word is "--eval" or "--print" || InlineCode().IsMatch(word)))
+                code = true;
+        }
+        return code ? Reader.Code : batch ? Reader.Batch : Reader.Program;
+    }
+
+    /// <summary>PowerShell passes on what follows -File unchanged, and runs nearly everything else. Its options can be shortened.</summary>
+    static bool ReadsCode(List<string> options)
+    {
+        var value = false; // whether the option before this one is waiting for its value
+        foreach (var option in options)
+        {
+            if (option is not ['-' or '/', _, ..])
+            {
+                if (!value)
+                    return true; // the start of a command
+                value = false;
+                continue;
+            }
+            var name = option[1..].ToLowerInvariant();
+            if ("file".StartsWith(name, StringComparison.Ordinal))
+                return false;
+            value = name is "ep" or "ex" or "executionpolicy" or "w" or "windowstyle" or "version" or "wd" or "workingdirectory";
+            if (!value && !(name is "nop" or "noprofile" or "nologo" or "noninteractive" or "noni" or "noexit" or "noe" or "sta" or "mta"))
+                return true;
+        }
+        return true;
+    }
+
+    /// <summary>Such as -c, -lc and -e.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex("^-[A-Za-z]*[ceErp]$")]
+    private static partial System.Text.RegularExpressions.Regex InlineCode();
+
+    /// <summary>
+    /// Splits the template first and fills it in afterwards, so a torrent's name can never add arguments. Where the argument is
+    /// read as commands, the characters that mean something there are replaced as well.
     /// </summary>
     internal static List<string> BuildCommand(string template, TorrentSnapshot t)
     {
         var parts = Split(template);
         if (parts.Count == 0)
             throw new ArgumentException("There is no program to run.");
-        var batch = Path.GetExtension(parts[0]).ToLowerInvariant() is ".bat" or ".cmd";
+        string[] templates = [.. parts];
         for (var i = 1; i < parts.Count; i++)
         {
             var text = new StringBuilder();
@@ -107,8 +173,14 @@ public sealed class Automation : IAsyncDisposable
                     continue;
                 }
                 c++;
+                var reader = ReaderOf([.. templates[..i], .. parts[i][..(c - 1)] is { Length: > 0 } start ? (string[])[start] : []]);
                 foreach (var ch in value)
-                    text.Append(ch == '"' || (batch && "&|<>^%!()\r\n".Contains(ch)) ? '_' : ch);
+                    text.Append(ch == '"' || reader switch
+                    {
+                        Reader.Batch => "&|<>^%!()\r\n".Contains(ch),
+                        Reader.Code => !char.IsLetterOrDigit(ch) && !" _-.\\/:+=".Contains(ch),
+                        _ => false,
+                    } ? '_' : ch);
             }
             parts[i] = text.ToString();
         }
