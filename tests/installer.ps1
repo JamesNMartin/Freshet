@@ -1,14 +1,14 @@
-# Runs the real setup program: installs, updates from WinTorrent 0.5.0, and uninstalls, each time looking at what is left.
-# It installs into this Windows account and deletes the settings of Freshet and WinTorrent, so it is meant for a throwaway
+# Runs the real setup program: installs, updates from its former names Freshet and WinTorrent, and uninstalls, each time looking at what is left.
+# It installs into this Windows account and deletes the settings of all three names, so it is meant for a throwaway
 # machine such as GitHub's runners. Needs PowerShell 7.
 param(
-    [Parameter(Mandatory)][string]$Setup,       # Freshet-<version>-x64-Setup.exe
-    [Parameter(Mandatory)][string]$Zip,         # Freshet-<version>-win-x64.zip, which holds the same files
-    [Parameter(Mandatory)][string]$FormerSetup, # WinTorrent-0.5.0-x64-Setup.exe
+    [Parameter(Mandatory)][string]$Setup,       # Peerwave-<version>-x64-Setup.exe
+    [Parameter(Mandatory)][string]$Zip,         # Peerwave-<version>-win-x64.zip, which holds the same files
+    [Parameter(Mandatory)][string[]]$FormerSetups, # WinTorrent-0.5.0-x64-Setup.exe and Freshet-0.7.1-x64-Setup.exe
     [switch]$DeleteMySettings
 )
 $ErrorActionPreference = 'Stop'
-if (-not $env:GITHUB_ACTIONS -and -not $DeleteMySettings) { throw 'This deletes the settings of Freshet and WinTorrent on this computer. Pass -DeleteMySettings if that is fine.' }
+if (-not $env:GITHUB_ACTIONS -and -not $DeleteMySettings) { throw 'This deletes the settings of Peerwave, Freshet and WinTorrent on this computer. Pass -DeleteMySettings if that is fine.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.IO.Compression.FileSystem, System.Security.Cryptography.ProtectedData
 
 $local = [Environment]::GetFolderPath('LocalApplicationData')
@@ -117,18 +117,20 @@ function Get-Files([string]$Folder) { @(Get-ChildItem -LiteralPath $Folder -Recu
 
 function Test-Installed([string]$Folder) {
     $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
-    $expected = @($archive.Entries | Where-Object Name | ForEach-Object { '{0} {1}' -f ($_.FullName -replace '^Freshet[\\/]' -replace '/', '\'), $_.Length }) | Sort-Object
+    $expected = @($archive.Entries | Where-Object Name | ForEach-Object { '{0} {1}' -f ($_.FullName -replace '^Peerwave[\\/]' -replace '/', '\'), $_.Length }) | Sort-Object
     $archive.Dispose()
     $found = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force | Where-Object Name -ne 'installed-files.txt' | ForEach-Object { '{0} {1}' -f [IO.Path]::GetRelativePath($Folder, $_.FullName), $_.Length }) | Sort-Object
     Check "all $($expected.Count) files are installed" ($expected.Count -gt 50 -and -not (Compare-Object $expected $found))
-    $entry = Get-Uninstall Freshet
-    Check 'Windows lists the app' ($entry.DisplayName -eq 'Freshet' -and $entry.DisplayVersion -eq $version -and $entry.InstallLocation -eq $Folder -and $entry.EstimatedSize -gt 0)
-    Check 'the uninstall commands are registered' ($entry.UninstallString -eq "`"$Folder\Freshet.exe`" --uninstall" -and $entry.QuietUninstallString -eq "`"$Folder\Freshet.exe`" --uninstall --silent")
-    Check 'the Start menu has a shortcut to it' ((Test-Path "$startMenu\Freshet.lnk") -and (New-Object -ComObject WScript.Shell).CreateShortcut("$startMenu\Freshet.lnk").TargetPath -eq "$Folder\Freshet.exe")
-    Check 'the desktop has none' (-not (Test-Path "$desktop\Freshet.lnk"))
-    foreach ($type in 'Freshet.Torrent', 'Freshet.Magnet') { Check "$type opens with it" ((Get-Default "$type\shell\open\command") -eq "`"$Folder\Freshet.exe`" --open `"%1`"") }
-    Check 'it is offered as a default app' ((Get-Item 'HKCU:\Software\RegisteredApplications').GetValue('Freshet') -eq 'Software\Freshet\Capabilities' -and (Test-Path 'HKCU:\Software\Freshet\Capabilities\UrlAssociations'))
-    Check 'the unpacked setup files are gone' (WaitFor { -not (Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter "Freshet-Setup-*") } 10)
+    $entry = Get-Uninstall Peerwave
+    Check 'Windows lists the app' ($entry.DisplayName -eq 'Peerwave' -and $entry.DisplayVersion -eq $version -and $entry.InstallLocation -eq $Folder -and $entry.EstimatedSize -gt 0)
+    Check 'the uninstall commands are registered' ($entry.UninstallString -eq "`"$Folder\Peerwave.exe`" --uninstall" -and $entry.QuietUninstallString -eq "`"$Folder\Peerwave.exe`" --uninstall --silent")
+    Check 'the Start menu has a shortcut to it' ((Test-Path "$startMenu\Peerwave.lnk") -and (New-Object -ComObject WScript.Shell).CreateShortcut("$startMenu\Peerwave.lnk").TargetPath -eq "$Folder\Peerwave.exe")
+    $words = (New-Object -ComObject Shell.Application).NameSpace($startMenu).ParseName('Peerwave.lnk').ExtendedProperty('System.Keywords')
+    Check "the shortcut has words to search for: $words" ("$words" -eq 'torrent magnet download')
+    Check 'the desktop has none' (-not (Test-Path "$desktop\Peerwave.lnk"))
+    foreach ($type in 'Peerwave.Torrent', 'Peerwave.Magnet') { Check "$type opens with it" ((Get-Default "$type\shell\open\command") -eq "`"$Folder\Peerwave.exe`" --open `"%1`"") }
+    Check 'it is offered as a default app' ((Get-Item 'HKCU:\Software\RegisteredApplications').GetValue('Peerwave') -eq 'Software\Peerwave\Capabilities' -and (Test-Path 'HKCU:\Software\Peerwave\Capabilities\UrlAssociations'))
+    Check 'the unpacked setup files are gone' (WaitFor { -not (Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter "Peerwave-Setup-*") } 10)
 }
 
 function Test-Unregistered([string]$Name) {
@@ -147,10 +149,10 @@ function Test-FolderGone([string]$Folder, [int]$Seconds = 60) {
     Check "the program folder is gone" $gone
 }
 
-function Install-Freshet([string]$Arguments = '--silent') { Check 'the setup succeeds' ((Invoke-Program $Setup $Arguments) -eq 0) }
+function Install-Peerwave([string]$Arguments = '--silent') { Check 'the setup succeeds' ((Invoke-Program $Setup $Arguments) -eq 0) }
 
 function Uninstall-Quietly {
-    $file, $arguments = Split-Command (Get-Uninstall Freshet).QuietUninstallString
+    $file, $arguments = Split-Command (Get-Uninstall Peerwave).QuietUninstallString
     Check 'the uninstall succeeds' ((Invoke-Program $file $arguments) -eq 0)
 }
 
@@ -170,7 +172,7 @@ function Click($Window, [string]$Id) { (Find-Control $Window $Id).GetCurrentPatt
 
 # Clicks through the window that Windows' settings open. Returns what the window says at the end.
 function Uninstall-InWindow([bool]$DeleteData, [int]$StaySeconds = 0) {
-    $file, $arguments = Split-Command (Get-Uninstall Freshet).UninstallString
+    $file, $arguments = Split-Command (Get-Uninstall Peerwave).UninstallString
     $process = Start-Program $file $arguments
     $mine = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
     $script:window = $null
@@ -180,7 +182,7 @@ function Uninstall-InWindow([bool]$DeleteData, [int]$StaySeconds = 0) {
     Check 'deleting the settings is off at first' ($box.Current.ToggleState -eq 'Off')
     if ($DeleteData) { $box.Toggle() }
     Click $window 'Main'
-    Check 'the window says that it is done' (WaitFor { (Find-Control $window 'Headline').Current.Name -eq 'Freshet was uninstalled' } 60)
+    Check 'the window says that it is done' (WaitFor { (Find-Control $window 'Headline').Current.Name -eq 'Peerwave was uninstalled' } 60)
     $text = (Find-Control $window 'Intro').Current.Name
     Start-Sleep $StaySeconds
     Check 'the window stays open until it is closed' (-not $process.HasExited)
@@ -191,99 +193,104 @@ function Uninstall-InWindow([bool]$DeleteData, [int]$StaySeconds = 0) {
 
 # ==================================================================================================================
 
-$program, $data = "$local\Programs\Freshet", "$local\Freshet"
-$formerProgram, $formerData = "$local\Programs\WinTorrent", "$local\WinTorrent"
-foreach ($folder in $program, $data, $formerProgram, $formerData) { if (Test-Path $folder) { if ($DeleteMySettings) { Remove-Item $folder -Recurse -Force } else { throw "$folder exists already." } } }
+$program, $data = "$local\Programs\Peerwave", "$local\Peerwave"
+foreach ($folder in 'Peerwave', 'Freshet', 'WinTorrent' | ForEach-Object { "$local\Programs\$_", "$local\$_" }) { if (Test-Path $folder) { if ($DeleteMySettings) { Remove-Item $folder -Recurse -Force } else { throw "$folder exists already." } } }
 
 Step 'Install on a clean computer'
-Install-Freshet
+Install-Peerwave
 Test-Installed $program
-Check 'it does not start with Windows by itself' ($null -eq (Get-RunValue Freshet))
+Check 'it does not start with Windows by itself' ($null -eq (Get-RunValue Peerwave))
 
 Step 'Use the app, then uninstall it silently'
 Write-Data $data
-Start-App Freshet
+Start-App Peerwave
 Check "version $version runs" ($appVersion -eq "v$version")
 Add-Torrent
-Test-Data freshet
-Check 'uninstalling is refused while the app runs' ((Invoke-Program "$program\Freshet.exe" '--uninstall --silent') -eq 1 -and (Get-Uninstall Freshet) -and (Test-Path "$program\Freshet.exe"))
+Test-Data peerwave
+Check 'uninstalling is refused while the app runs' ((Invoke-Program "$program\Peerwave.exe" '--uninstall --silent') -eq 1 -and (Get-Uninstall Peerwave) -and (Test-Path "$program\Peerwave.exe"))
 Stop-App
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
-Set-ItemProperty $run Freshet "`"$program\Freshet.exe`" --minimized" # as the setting in the app does
+Set-ItemProperty $run Peerwave "`"$program\Peerwave.exe`" --minimized" # as the setting in the app does
 $before = Get-Files $data
 Uninstall-Quietly
-Test-Unregistered Freshet
+Test-Unregistered Peerwave
 Test-FolderGone $program
 Check 'the settings stay' ($before.Count -gt 3 -and -not (Compare-Object $before (Get-Files $data)))
 Clear-Program $program
 
 Step 'Install into a folder with an unusual name, and keep a foreign file there'
 $odd = "$scratch\My [apps] & Ünï"
-Install-Freshet "--silent --folder `"$odd`""
+Install-Peerwave "--silent --folder `"$odd`""
 Test-Installed $odd
 Set-Content -LiteralPath "$odd\Assets\mine.txt" 'mine'
 Uninstall-Quietly
-Test-Unregistered Freshet
+Test-Unregistered Peerwave
 Check 'only the foreign file is left' (WaitFor { "$(Get-ChildItem -LiteralPath $odd -Recurse -File -Force | ForEach-Object Name)" -eq 'mine.txt' })
 
 Step 'Uninstall in the window and keep the settings'
-Install-Freshet
+Install-Peerwave
 $text = Uninstall-InWindow $false
 Check "the window says that the settings are kept: $text" ($text -like 'Your settings are still there*')
-Test-Unregistered Freshet
+Test-Unregistered Peerwave
 Test-FolderGone $program
 Check 'the settings stay' (-not (Compare-Object $before (Get-Files $data)))
 Clear-Program $program
 
 Step 'Uninstall in the window and delete the settings, leaving the window open for a while'
-Install-Freshet
+Install-Peerwave
 $text = Uninstall-InWindow $true 150
 Check "the window says that the settings are deleted: $text" ($text -eq 'Your settings were deleted too.')
-Test-Unregistered Freshet
+Test-Unregistered Peerwave
 Test-FolderGone $program
 Check 'the settings are gone' (-not (Test-Path $data))
 Check 'the downloaded file stays' (Test-Path "$downloads\zeros.bin")
 Clear-Program $program
 
-Step 'Install and use WinTorrent 0.5.0'
-Check 'the setup succeeds' ((Invoke-Program $FormerSetup '--silent') -eq 0)
-Check 'Windows lists it' ((Get-Uninstall WinTorrent).DisplayVersion -eq '0.5.0' -and (Test-Path "$startMenu\WinTorrent.lnk") -and (Get-Default 'WinTorrent.Torrent\shell\open\command'))
-Write-Data $formerData
-Start-App WinTorrent
-Check 'version 0.5.0 runs' ($appVersion -eq 'v0.5.0')
-Add-Torrent
-Test-Data wintorrent
+foreach ($oldSetup in $FormerSetups) {
+$former, $formerVersion = ([IO.Path]::GetFileName($oldSetup) -split '-')[0, 1]
+$formerProgram, $formerData = "$local\Programs\$former", "$local\$former"
 
-Step 'Update it to Freshet'
-Check 'the setup refuses while WinTorrent runs' ((Invoke-Program $Setup '--silent') -eq 1 -and (Test-Path "$formerProgram\WinTorrent.exe") -and (Get-Uninstall WinTorrent) -and -not (Get-Uninstall Freshet))
+Step "Install and use $former $formerVersion"
+Check 'the setup succeeds' ((Invoke-Program $oldSetup '--silent') -eq 0)
+Check 'Windows lists it' ((Get-Uninstall $former).DisplayVersion -eq $formerVersion -and (Test-Path "$startMenu\$former.lnk") -and (Get-Default "$former.Torrent\shell\open\command"))
+Write-Data $formerData
+Start-App $former
+Check "version $formerVersion runs" ($appVersion -eq "v$formerVersion")
+Add-Torrent
+Test-Data ($former.ToLowerInvariant())
+
+Step "Update $former to Peerwave"
+Check "the setup refuses while $former runs" ((Invoke-Program $Setup '--silent') -eq 1 -and (Test-Path "$formerProgram\$former.exe") -and (Get-Uninstall $former) -and -not (Get-Uninstall Peerwave))
 Stop-App
-Set-ItemProperty $run WinTorrent "`"$formerProgram\WinTorrent.exe`" --minimized"
+Set-ItemProperty $run $former "`"$formerProgram\$former.exe`" --minimized"
 $before = Get-Files $formerData
-Copy-Item $formerData "$scratch\former" -Recurse
-Install-Freshet
+Copy-Item $formerData "$scratch\$former" -Recurse
+Install-Peerwave
 Test-Installed $program
-Test-Unregistered WinTorrent
-Check 'the program folder of WinTorrent is gone' (-not (Test-Path $formerProgram))
-Check 'Freshet starts with Windows instead' ((Get-RunValue Freshet) -eq "`"$program\Freshet.exe`" --minimized")
+Test-Unregistered $former
+Check "the program folder of $former is gone" (-not (Test-Path $formerProgram))
+Check 'Peerwave starts with Windows instead' ((Get-RunValue Peerwave) -eq "`"$program\Peerwave.exe`" --minimized")
 Check 'the settings wait for the first start' (-not (Compare-Object $before (Get-Files $formerData)) -and -not (Test-Path $data))
-Start-App Freshet
+Start-App Peerwave
 Check 'the settings moved' (-not (Test-Path $formerData) -and -not (Compare-Object $before (Get-Files $data) | Where-Object SideIndicator -eq '<='))
-Test-Data freshet
+Test-Data peerwave
 Stop-App
 Uninstall-Quietly
-Test-Unregistered Freshet
+Test-Unregistered Peerwave
 Test-FolderGone $program
 Check 'the settings stay' (Test-Path "$data\settings.json")
 Clear-Program $program
 
-Step 'Delete the settings of WinTorrent when Freshet was never opened'
+Step "Delete the settings of $former when Peerwave was never opened"
 Remove-Item $data -Recurse -Force
-Copy-Item "$scratch\former" $formerData -Recurse
-Install-Freshet
+Copy-Item "$scratch\$former" $formerData -Recurse
+Install-Peerwave
 $text = Uninstall-InWindow $true
 Check "the window says that the settings are deleted: $text" ($text -eq 'Your settings were deleted too.')
 Test-FolderGone $program
 Check 'the settings are gone under both names' (-not (Test-Path $data) -and -not (Test-Path $formerData))
+Clear-Program $program
+}
 
 Remove-Item -LiteralPath $scratch -Recurse -Force
 if ($failed) { throw "$($failed.Count) checks failed:`n$($failed -join "`n")" }

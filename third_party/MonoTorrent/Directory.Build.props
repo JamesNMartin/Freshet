@@ -1,5 +1,5 @@
 <Project>
-  <!-- Freshet build settings for the vendored MonoTorrent sources. See PATCHES.md. -->
+  <!-- Peerwave build settings for the vendored MonoTorrent sources. See PATCHES.md. -->
   <PropertyGroup>
     <LangVersion>12.0</LangVersion>
     <Nullable>enable</Nullable>

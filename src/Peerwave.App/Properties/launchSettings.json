@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "Peerwave": { "commandName": "Project" },
+    "Peerwave (separate test data)": {
+      "commandName": "Project",
+      "commandLineArgs": "--data \"$(SolutionDir)artifacts\\debug-data\""
+    }
+  }
+}

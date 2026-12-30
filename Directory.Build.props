@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.7.1</Version>
-    <Product>Freshet</Product>
-    <Copyright>Freshet contributors</Copyright>
+    <Product>Peerwave</Product>
+    <Copyright>Peerwave contributors</Copyright>
   </PropertyGroup>
 </Project>
