@@ -1,6 +1,6 @@
 # Freshet privacy policy
 
-Last updated: 29 December 2026. Describes the version after Freshet 0.7.0, and says where 0.7.0 differs.
+Last updated: 29 December 2026. Describes Freshet 0.7.1, and says where earlier versions differ.
 
 Freshet is a BitTorrent client for Windows. This policy says what it keeps on your computer, what it sends, and to whom.
 
