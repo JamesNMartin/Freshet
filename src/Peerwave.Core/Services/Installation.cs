@@ -16,7 +16,9 @@ public sealed class Installation
 {
     public const string Program = "Peerwave.exe";
     const string Name = "Peerwave", Manifest = "installed-files.txt";
-    /// <summary>For people who look for the app by what it does. Its name does not say that.</summary>
+    /// <summary>The name in the Start menu. Its search goes by that, and the app's own name does not say what the app does.</summary>
+    const string StartMenuName = Name + " Torrent Client";
+    /// <summary>More words to find the shortcuts by, where Windows looks at them.</summary>
     static readonly string[] SearchWords = ["torrent", "magnet", "download"];
     const string UninstallKeys = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\", RunKey = WindowsIntegration.RunKey;
 
@@ -234,9 +236,9 @@ public sealed class Installation
             key.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, size / 1024));
         }
         if (options.StartMenu)
-            Shortcut(StartMenuFolder, program);
+            Shortcut(StartMenuFolder, StartMenuName, program);
         if (options.Desktop)
-            Shortcut(DesktopFolder, program);
+            Shortcut(DesktopFolder, Name, program);
         if (options.Links)
             WindowsIntegration.RegisterHandlers(User, program);
         FormerName.TakeOverStart(User, program);
@@ -248,25 +250,31 @@ public sealed class Installation
 
     void Unregister(InstallOptions options, string name)
     {
-        foreach (var folder in (string[])[options.StartMenu ? StartMenuFolder : "", options.Desktop ? DesktopFolder : ""])
-            if (folder.Length > 0 && File.Exists(Path.Combine(folder, name + ".lnk")))
-                File.Delete(Path.Combine(folder, name + ".lnk"));
+        // Earlier versions had the plain name in the Start menu too.
+        var shortcuts = new List<string>();
+        if (options.StartMenu)
+            shortcuts.AddRange([Path.Combine(StartMenuFolder, name + ".lnk"), Path.Combine(StartMenuFolder, StartMenuName + ".lnk")]);
+        if (options.Desktop)
+            shortcuts.Add(Path.Combine(DesktopFolder, name + ".lnk"));
+        foreach (var shortcut in shortcuts.Where(File.Exists))
+            File.Delete(shortcut);
         // Also when they were set up later, on the settings page.
         WindowsIntegration.UnregisterHandlers(User, Path.Combine(options.Folder, name + ".exe"), name);
         User.DeleteSubKeyTree(UninstallKeys + name, false);
     }
 
-    static void Shortcut(string folder, string program)
+    static void Shortcut(string folder, string name, string program)
     {
         Directory.CreateDirectory(folder);
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true)!)!;
-        var link = shell.CreateShortcut(Path.Combine(folder, Name + ".lnk"));
+        var file = Path.Combine(folder, name + ".lnk");
+        var link = shell.CreateShortcut(file);
         link.TargetPath = program;
         link.WorkingDirectory = Path.GetDirectoryName(program);
         link.Save();
         try
         {
-            ShortcutKeywords.Set(Path.Combine(folder, Name + ".lnk"), SearchWords);
+            ShortcutKeywords.Set(file, SearchWords);
         }
         catch (Exception)
         {

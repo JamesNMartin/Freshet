@@ -124,8 +124,8 @@ function Test-Installed([string]$Folder) {
     $entry = Get-Uninstall Peerwave
     Check 'Windows lists the app' ($entry.DisplayName -eq 'Peerwave' -and $entry.DisplayVersion -eq $version -and $entry.InstallLocation -eq $Folder -and $entry.EstimatedSize -gt 0)
     Check 'the uninstall commands are registered' ($entry.UninstallString -eq "`"$Folder\Peerwave.exe`" --uninstall" -and $entry.QuietUninstallString -eq "`"$Folder\Peerwave.exe`" --uninstall --silent")
-    Check 'the Start menu has a shortcut to it' ((Test-Path "$startMenu\Peerwave.lnk") -and (New-Object -ComObject WScript.Shell).CreateShortcut("$startMenu\Peerwave.lnk").TargetPath -eq "$Folder\Peerwave.exe")
-    $words = (New-Object -ComObject Shell.Application).NameSpace($startMenu).ParseName('Peerwave.lnk').ExtendedProperty('System.Keywords')
+    Check 'the Start menu has a shortcut to it' ((Test-Path "$startMenu\Peerwave Torrent Client.lnk") -and (New-Object -ComObject WScript.Shell).CreateShortcut("$startMenu\Peerwave Torrent Client.lnk").TargetPath -eq "$Folder\Peerwave.exe")
+    $words = (New-Object -ComObject Shell.Application).NameSpace($startMenu).ParseName('Peerwave Torrent Client.lnk').ExtendedProperty('System.Keywords')
     Check "the shortcut has words to search for: $words" ("$words" -eq 'torrent magnet download')
     Check 'the desktop has none' (-not (Test-Path "$desktop\Peerwave.lnk"))
     foreach ($type in 'Peerwave.Torrent', 'Peerwave.Magnet') { Check "$type opens with it" ((Get-Default "$type\shell\open\command") -eq "`"$Folder\Peerwave.exe`" --open `"%1`"") }
@@ -135,7 +135,7 @@ function Test-Installed([string]$Folder) {
 
 function Test-Unregistered([string]$Name) {
     Check "Windows no longer lists $Name" (-not (Get-Uninstall $Name))
-    Check "the $Name shortcuts are gone" (-not (Test-Path "$startMenu\$Name.lnk") -and -not (Test-Path "$desktop\$Name.lnk"))
+    Check "the $Name shortcuts are gone" (-not (Test-Path "$startMenu\$Name*.lnk") -and -not (Test-Path "$desktop\$Name.lnk"))
     Check "$Name no longer starts with Windows" ($null -eq (Get-RunValue $Name))
     $left = @("HKCU:\Software\Classes\$Name.Torrent", "HKCU:\Software\Classes\$Name.Magnet", "HKCU:\Software\$Name" | Where-Object { Test-Path $_ })
     if ((Get-Item 'HKCU:\Software\RegisteredApplications' -ErrorAction Ignore)?.GetValue($Name)) { $left += 'RegisteredApplications' }
