@@ -15,7 +15,7 @@ Checked on 29 December 2026 against version 0.6.0 and [Store Policies 7.20](http
 ### Only James can do
 
 - [x] Choose a licence: MIT
-- [ ] Decide whether the Store version keeps the NordVPN and other VPN sign-ins, and the search plugins
+- [ ] Decide whether the Store version keeps the Mullvad and Private Internet Access sign-ins, and the search plugins
 - [ ] Read the privacy policy and say whether "Freshet contributors" and public GitHub issues are right as the name and contact
 - [ ] Open a free developer account, which asks for a government ID and a selfie
 - [ ] Reserve the name "Freshet" in Partner Center
@@ -84,15 +84,13 @@ Two gaps are still open:
 
 ## NordVPN and the other sign-ins
 
-Freshet trades a Nord access token for a key at `api.nordvpn.com`, which Nord does not document for other apps. Nord's [General Terms](https://my.nordaccount.com/legal/terms-of-service/) of 9 August 2026 forbid "automated means to access our Websites or Services" without written permission, and restrict use of its trademarks. Whether that covers this sign-in is for Nord to say, but it could close a user's account or lead to a complaint to the Store.
+Versions up to 0.7.0 trade a Nord access token for a key at `api.nordvpn.com`, which Nord does not document for other apps. Nord's [General Terms](https://my.nordaccount.com/legal/terms-of-service/) of 9 August 2026 forbid "automated means to access our Websites or Services" without written permission, and restrict use of its trademarks. James decided on 29 December 2026 to remove that sign-in from every version. Nord customers use its WireGuard or OpenVPN files instead.
 
-**Recommendation:** leave the NordVPN sign-in out of the Store version. Nord customers can use its OpenVPN files, which Freshet supports. Bring it back if Nord agrees in writing.
-
-Mullvad and Private Internet Access have the same question in a milder form. [Mullvad's terms](https://mullvad.net/en/help/terms-service) name its own app, or another WireGuard client with its configuration files. Private Internet Access publishes [scripts for connecting without its app](https://github.com/pia-foss/manual-connections), but its terms were not checked. Ask both, or ship the first Store version with files only.
+Mullvad and Private Internet Access raise the same question in a milder form. [Mullvad's terms](https://mullvad.net/en/help/terms-service) name its own app, or another WireGuard client with its configuration files. Private Internet Access publishes [scripts for connecting without its app](https://github.com/pia-foss/manual-connections), but its terms were not checked. Ask both, or ship the first Store version with files only.
 
 Message to send, if you want to ask:
 
-> Hello, I make Freshet, a free torrent client for Windows with a built-in WireGuard and OpenVPN tunnel: https://github.com/JamesNMartin/Freshet. A customer of yours can sign in with [an access token / an account number / a user name and password], and the app then uses your API to get a WireGuard key and the server list. I am considering the Microsoft Store. Do you allow this, and may I name your service as one the app works with? If not, I will support your configuration files only.
+> Hello, I make Freshet, a free torrent client for Windows with a built-in WireGuard and OpenVPN tunnel: https://github.com/JamesNMartin/Freshet. A customer of yours can sign in with [an account number / a user name and password], and the app then uses your API to get a WireGuard key and the server list. I am considering the Microsoft Store. Do you allow this, and may I name your service as one the app works with? If not, I will support your configuration files only.
 
 ## Other policy risks
 

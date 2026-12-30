@@ -25,7 +25,7 @@ public sealed partial class VpnPage : Page
     static readonly Choice[] Choices =
     [
         new("Mullvad", VpnKind.Mullvad, "Sign in with your account number. Freshet takes up one of the five devices on your account.", "Account number"),
-        new("NordVPN", VpnKind.NordVpn, "Sign in with an access token. In your Nord Account, open NordVPN, then Advanced settings, then Get access token.", "Access token", null, "https://my.nordaccount.com/dashboard/nordvpn/access-tokens/", "Open your Nord Account"),
+        FromFiles("NordVPN", "In your Nord Account, open NordVPN, then Advanced settings, then Set up NordVPN manually. Under Server recommendation, pick a server that allows P2P for each location you want, and download its WireGuard file. OpenVPN files work too, with the service credentials from your Nord Account. They are not your usual sign-in.", "https://my.nordaccount.com/dashboard/nordvpn/manual-configuration/server-recommendation/", "Open your Nord Account"),
         new("Private Internet Access", VpnKind.PrivateInternetAccess, "Sign in with the user name and password you use in the PIA app.", "Password", "User name, starting with p"),
         FromFiles("ExpressVPN", "ExpressVPN lets other apps connect with OpenVPN files. On its website, open Advanced setup, then Manual configuration. Download a file for each location you want, and use the user name and password shown there. They are not your usual ones.", "https://www.expressvpn.com/setup", "Open ExpressVPN setup"),
         FromFiles("Proton VPN", "On the Proton website, open Downloads and create a WireGuard configuration for each location you want.", "https://account.protonvpn.com/downloads", "Open Proton VPN downloads"),
@@ -103,6 +103,7 @@ public sealed partial class VpnPage : Page
         filling = true;
         var status = Vpn.Status;
         var active = Vpn.Active;
+        var retired = active?.Kind == VpnKind.NordVpn;
         if (placesFor != active?.Id)
             (places, placesFor) = ([], null);
         var direct = App.Host.Settings.Network == NetworkMode.Direct;
@@ -111,7 +112,7 @@ public sealed partial class VpnPage : Page
         AddTitle.Text = active is null ? "Set up your VPN" : "Add another VPN";
         CancelButton.Visibility = When(active is not null);
         Connection.Visibility = AccountPanel.Visibility = When(active is not null);
-        Place_.Visibility = When(active is not null && !(active.Kind == VpnKind.Files && active.Files.Count == 1));
+        Place_.Visibility = When(active is not null && !retired && !(active.Kind == VpnKind.Files && active.Files.Count == 1));
         if (!Busy.IsActive)
         {
             Problem.IsOpen = status.Message is not null;
@@ -136,6 +137,7 @@ public sealed partial class VpnPage : Page
             _ => direct ? "Torrents are using your own connection right now." : "Torrents are blocked until the tunnel is up.",
         };
         ConnectButton.Content = status.State is VpnState.Disconnected or VpnState.SignedOut ? "Connect" : "Disconnect";
+        ConnectButton.IsEnabled = !retired;
         var location = active?.Location ?? "";
         LocationText.Text = "Chosen: " + (places.Find(p => p.Code == location)?.Text ?? (location.Length == 0 ? "Automatic" : location));
         Location.PlaceholderText = active?.Kind == VpnKind.Files ? "Name of a file" : "Country, city or server";
@@ -152,6 +154,7 @@ public sealed partial class VpnPage : Page
             { Mullvad: { } login } => $"This device is called {login.DeviceName} in your Mullvad account."
                 + (Vpn.AccountExpiry is { } expiry ? expiry < DateTimeOffset.Now ? " Your account has no time left." : $" Paid until {expiry.LocalDateTime:D}." : ""),
             { Kind: VpnKind.Files } => active.Files.Count == 1 ? "Uses one file." : $"Uses {active.Files.Count} files, one for each location.",
+            { Kind: VpnKind.NordVpn } => "This sign-in can no longer be used. You can remove it.",
             { User: { Length: > 0 } user } => $"Signed in as {user}.",
             _ => "Signed in.",
         };
@@ -180,7 +183,7 @@ public sealed partial class VpnPage : Page
         Secret.Visibility = When(!byFile); // for files, only once one of them turns out to need it
         AddButton.Content = byFile ? "Add and connect" : "Sign in";
         Privacy.Text = byFile ? "The files and any password are encrypted for your Windows user and are only used to connect to the servers in them. Commands inside a file are never run."
-            : $"Your sign-in is encrypted for your Windows user and is only sent to {choice.Name}." + (choice.Kind == VpnKind.NordVpn ? " The token itself is used once and not kept." : "");
+            : $"Your sign-in is encrypted for your Windows user and is only sent to {choice.Name}.";
     }
 
     async void OnChooseFiles(object sender, RoutedEventArgs e) => await App.Window.TryAsync(async () =>
@@ -223,9 +226,6 @@ public sealed partial class VpnPage : Page
                             return;
                         await Vpn.AddMullvadAsync(secret);
                     }
-                    break;
-                case VpnKind.NordVpn:
-                    await Vpn.AddNordVpnAsync(secret);
                     break;
                 case VpnKind.PrivateInternetAccess:
                     await Vpn.AddPrivateInternetAccessAsync(user, secret);
