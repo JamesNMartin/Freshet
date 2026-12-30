@@ -60,17 +60,19 @@ public sealed class InstallationTests : IDisposable
         installation.Install(Source, All, "1.0.0");
         Assert.Equal(All, installation.Current);
         Assert.True(File.Exists(Path.Combine(Target, "Assets", "a.png")));
-        Assert.True(File.Exists(Path.Combine(root, "start", "Peerwave.lnk")) && File.Exists(Path.Combine(root, "desktop", "Peerwave.lnk")));
+        Assert.True(File.Exists(Path.Combine(root, "start", "Peerwave Torrent Client.lnk")) && File.Exists(Path.Combine(root, "desktop", "Peerwave.lnk")));
         Assert.Equal($"\"{App}\" --open \"%1\"", Read(@"Software\Classes\Peerwave.Magnet\shell\open\command"));
         Assert.Equal($"\"{App}\" --minimized", Read(Run, "Peerwave"));
 
         File.Delete(Path.Combine(Source, "old", "gone.dll"));
         Put(Source, "Peerwave.exe", "2");
         Put(Target, "mine.txt", "kept");
+        Put(Path.Combine(root, "start"), "Peerwave.lnk", ""); // as the first version of this name had it
         installation.Install(Source, All with { Desktop = false }, "1.1.0");
         Assert.Equal("2", File.ReadAllText(App));
         Assert.False(Directory.Exists(Path.Combine(Target, "old")));
         Assert.False(File.Exists(Path.Combine(root, "desktop", "Peerwave.lnk")));
+        Assert.Equal(["Peerwave Torrent Client.lnk"], Directory.EnumerateFiles(Path.Combine(root, "start")).Select(f => Path.GetFileName(f)!));
 
         installation.Uninstall();
         Assert.Null(installation.Current);
@@ -148,7 +150,7 @@ public sealed class InstallationTests : IDisposable
         Assert.True(File.Exists(program));
         Assert.Equal(sameFolder, Directory.Exists(former));
         Assert.False(File.Exists(Path.Combine(former, name + ".exe")));
-        Assert.Equal(["Peerwave.lnk"], Directory.EnumerateFiles(Path.Combine(root, "start")).Select(f => Path.GetFileName(f)!));
+        Assert.Equal(["Peerwave Torrent Client.lnk"], Directory.EnumerateFiles(Path.Combine(root, "start")).Select(f => Path.GetFileName(f)!));
         Assert.Null(Read(Run, name));
         Assert.Equal($"\"{program}\" --minimized", Read(Run, "Peerwave"));
         Assert.True(WindowsIntegration.HandlesLinks(key, program));
@@ -187,9 +189,9 @@ public sealed class InstallationTests : IDisposable
     {
         installation.Install(Source, All, "1.0.0");
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true)!)!;
-        foreach (var folder in (string[])["start", "desktop"])
+        foreach (var (folder, name) in ((string, string)[])[("start", "Peerwave Torrent Client.lnk"), ("desktop", "Peerwave.lnk")])
         {
-            var link = shell.NameSpace(Path.Combine(root, folder)).ParseName("Peerwave.lnk");
+            var link = shell.NameSpace(Path.Combine(root, folder)).ParseName(name);
             Assert.Equal(["torrent", "magnet", "download"], (string[])link.ExtendedProperty("System.Keywords"));
         }
     }

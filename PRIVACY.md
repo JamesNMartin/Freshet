@@ -1,6 +1,6 @@
 # Peerwave privacy policy
 
-Last updated: 29 December 2026. Describes version 0.7.1 and later, and says where earlier versions differ. The app was called Freshet up to 0.7.1, and WinTorrent up to 0.5.0.
+Last updated: 29 December 2026. Describes Peerwave 0.8.0, and says where earlier versions differ. The app was called Freshet up to 0.7.1, and WinTorrent up to 0.5.0.
 
 Peerwave is a BitTorrent client for Windows. This policy says what it keeps on your computer, what it sends, and to whom.
 
