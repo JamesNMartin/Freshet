@@ -6,12 +6,12 @@
     <Version>0.8.2</Version>
     <Product>Peerwave</Product>
     <Copyright>Peerwave contributors</Copyright>
-  </PropertyGroup>
-  <!-- packages.lock.json names every package, also indirect ones, with its hash. GitHub Actions refuses anything else.
-       The setup program has no packages of its own, only build tools that follow the SDK. -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Peerwave.Setup'">
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <RestoreLockedMode Condition="'$(GITHUB_ACTIONS)' == 'true'">true</RestoreLockedMode>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- packages.lock.json names every package, also indirect ones, with its hash. GitHub Actions refuses anything else.
+         The setup program has no packages of its own, only build tools that follow the SDK.
+         Keep one PropertyGroup here: package.ps1 and the workflow read the version from it. -->
+    <UsesLockFile Condition="'$(MSBuildProjectName)' != 'Peerwave.Setup'">true</UsesLockFile>
+    <RestorePackagesWithLockFile Condition="'$(UsesLockFile)' == 'true'">true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(UsesLockFile)' == 'true' and '$(GITHUB_ACTIONS)' == 'true'">true</RestoreLockedMode>
+    <RuntimeIdentifiers Condition="'$(UsesLockFile)' == 'true'">win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 </Project>
