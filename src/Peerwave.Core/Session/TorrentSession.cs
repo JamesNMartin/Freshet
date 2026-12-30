@@ -447,7 +447,17 @@ public sealed partial class TorrentSession : IAsyncDisposable
     }
 
     static string FilePath(TorrentRecord r, int index, ITorrentManagerFile file)
-        => Path.GetFullPath(Path.Combine(ContentRoot(r), r.RenamedFiles.GetValueOrDefault(index, file.Path)));
+        => PathInside(ContentRoot(r), r.RenamedFiles.GetValueOrDefault(index, file.Path));
+
+    /// <summary>The names in a torrent are somebody else's choice, so the result must never be outside the torrent's folder.</summary>
+    internal static string PathInside(string folder, string path)
+    {
+        var root = Path.GetFullPath(folder);
+        if (!Path.EndsInDirectorySeparator(root))
+            root += Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(root, path));
+        return full.Length > root.Length && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : throw new InvalidDataException($"The file name \"{path}\" points outside the torrent's folder.");
+    }
 
     static Priority ToEngine(FilePriority p) => p switch
     {

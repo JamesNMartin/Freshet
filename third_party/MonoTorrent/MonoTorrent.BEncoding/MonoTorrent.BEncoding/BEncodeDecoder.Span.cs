@@ -45,8 +45,9 @@ namespace MonoTorrent.BEncoding
                 return DecodeTorrent (ref buffer, pool);
         }
 
-        static BEncodedValue Decode (ref ReadOnlySpan<byte> buffer, BEncodedStringPool pool, bool strictDecoding)
+        static BEncodedValue Decode (ref ReadOnlySpan<byte> buffer, BEncodedStringPool pool, bool strictDecoding, int depth = 0)
         {
+            CheckDepth (depth);
             if (buffer.Length == 0)
                 throw new BEncodingException ("Invalid BEncodedValue. The buffer was incomplete");
 
@@ -57,11 +58,11 @@ namespace MonoTorrent.BEncoding
 
                 case 'd':
                     buffer = buffer.Slice (1);
-                    return DecodeDictionary (ref buffer, pool, strictDecoding);
+                    return DecodeDictionary (ref buffer, pool, strictDecoding, depth);
 
                 case 'l':
                     buffer = buffer.Slice (1);
-                    return DecodeList (ref buffer, pool, strictDecoding);
+                    return DecodeList (ref buffer, pool, strictDecoding, depth);
 
                 case '1':
                 case '2':
@@ -105,7 +106,7 @@ namespace MonoTorrent.BEncoding
                     infoBuffer = buffer;
 
                 oldkey = key;
-                var value = Decode (ref buffer, pool, false);
+                var value = Decode (ref buffer, pool, false, 1);
                 dictionary.Add (key, value);
 
                 if (InfoKey.Equals (key)) {
@@ -122,7 +123,7 @@ namespace MonoTorrent.BEncoding
             throw new BEncodingException ("Invalid data found. Aborting");
         }
 
-        static BEncodedDictionary DecodeDictionary (ref ReadOnlySpan<byte> buffer, BEncodedStringPool pool, bool strictDecoding)
+        static BEncodedDictionary DecodeDictionary (ref ReadOnlySpan<byte> buffer, BEncodedStringPool pool, bool strictDecoding, int depth)
         {
             BEncodedString? oldkey = null;
             var dictionary = new BEncodedDictionary ();
@@ -140,13 +141,13 @@ namespace MonoTorrent.BEncoding
                             $"Illegal BEncodedDictionary. The attributes are not ordered correctly. Old key: {oldkey}, New key: {key}");
 
                 oldkey = key;
-                var value = Decode (ref buffer, pool, strictDecoding);
+                var value = Decode (ref buffer, pool, strictDecoding, depth + 1);
                 dictionary.Add (key, value);
             }
             throw new BEncodingException ("Invalid data found. Aborting");
         }
 
-        static BEncodedList DecodeList (ref ReadOnlySpan<byte> buffer, BEncodedStringPool pool, bool strictDecoding)
+        static BEncodedList DecodeList (ref ReadOnlySpan<byte> buffer, BEncodedStringPool pool, bool strictDecoding, int depth)
         {
             var list = new BEncodedList ();
             while (buffer.Length > 0) {
@@ -154,7 +155,7 @@ namespace MonoTorrent.BEncoding
                     buffer = buffer.Slice (1);
                     return list;
                 }
-                list.Add (Decode (ref buffer, pool, strictDecoding));
+                list.Add (Decode (ref buffer, pool, strictDecoding, depth + 1));
             }
             throw new BEncodingException ("Invalid data found. Aborting");
         }

@@ -194,7 +194,13 @@ namespace MonoTorrent.Client.Modes
                             // We'll automatically retry downloading all pieces now.
                         } else {
                             BEncodedDictionary dict = new BEncodedDictionary ();
-                            dict.Add ("info", BEncodedValue.Decode (Stream));
+                            try {
+                                dict.Add ("info", BEncodedValue.Decode (Stream));
+                            } catch (BEncodingException ex) {
+                                // The hash matched, so every peer would send exactly this again.
+                                Manager.TrySetError (Reason.ReadFailure, ex);
+                                return;
+                            }
 
                             if (Manager.TrackerManager.Tiers != null && Manager.TrackerManager.Tiers.Count > 0) {
                                 BEncodedList announceTrackers = new BEncodedList ();
@@ -211,7 +217,14 @@ namespace MonoTorrent.Client.Modes
                                 dict.Add ("announce-list", announceTrackers);
                             }
                             var rawData = dict.Encode ();
-                            if (Torrent.TryLoad (rawData, out Torrent? t)) {
+                            Torrent? t = null;
+                            Exception? refused = null;
+                            try {
+                                t = Torrent.Load (rawData);
+                            } catch (Exception ex) {
+                                refused = ex;
+                            }
+                            if (t != null) {
                                 Requester = null;
                                 RequesterData = null;
 
@@ -237,8 +250,9 @@ namespace MonoTorrent.Client.Modes
                                 _ = Manager.StartAsync ();
                                 Manager.RaiseMetadataReceived (rawData);
                             } else {
-                                // Do nothing. As the piece has been marked as 'complete' by the picker, the internal picker state has dropped all references to the piece.
-                                // We'll automatically retry downloading all pieces now.
+                                // The hash matched, so every peer would send exactly this again. Say why it cannot be used.
+                                Manager.TrySetError (Reason.ReadFailure, refused!);
+                                return;
                             }
                         }
                     }

@@ -102,20 +102,29 @@ jobs:
           name: Peerwave-${{ needs.build.outputs.version }}
           path: artifacts
 
-      # The last version under each former name.
-      - name: Download WinTorrent 0.5.0 and Freshet 0.7.1
+      # The last version under each former name, built from its source, so that this doesn't need the old releases.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: a4ff7bcd125fbfb1df5614ecf978e48ae66f4440 # v0.5.0
+          path: former/WinTorrent
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 7724c78012b8dcc37b905c7b167cf427c7e9f2d0 # v0.7.1
+          path: former/Freshet
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build WinTorrent 0.5.0 and Freshet 0.7.1
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @{
-            'WinTorrent-0.5.0-x64-Setup.exe' = '58a8a26ad29c9c71175b19483e002d4b90407c726d7d3b75646bd67d2dc0af4c'
-            'Freshet-0.7.1-x64-Setup.exe' = '8626891a2525098d0683bc05472a862f1138dba5b5b9952f9265e33c64aab6e0'
-          }
-          foreach ($file in $files.Keys) {
-            gh release download "v$(($file -split '-')[1])" --repo $env:GITHUB_REPOSITORY --pattern $file --dir former
-            if ($LASTEXITCODE) { throw "Downloading $file failed." }
-            if ((Get-FileHash "former/$file").Hash -ne $files[$file]) { throw "$file is not the released file." }
+          foreach ($setup in 'WinTorrent/artifacts/WinTorrent-0.5.0-x64-Setup.exe', 'Freshet/artifacts/Freshet-0.7.1-x64-Setup.exe') {
+            & "./former/$(($setup -split '/')[0])/package.ps1"
+            if (-not (Test-Path "former/$setup")) { throw "$setup was not built." }
           }
 
       - name: Install, update and uninstall
@@ -124,7 +133,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           $artifacts = "$PWD/artifacts/Peerwave-$env:VERSION"
-          ./tests/installer.ps1 -Setup "$artifacts-x64-Setup.exe" -Zip "$artifacts-win-x64.zip" -FormerSetups "$PWD/former/WinTorrent-0.5.0-x64-Setup.exe", "$PWD/former/Freshet-0.7.1-x64-Setup.exe"
+          ./tests/installer.ps1 -Setup "$artifacts-x64-Setup.exe" -Zip "$artifacts-win-x64.zip" -FormerSetups "$PWD/former/WinTorrent/artifacts/WinTorrent-0.5.0-x64-Setup.exe", "$PWD/former/Freshet/artifacts/Freshet-0.7.1-x64-Setup.exe"
 
   release:
     needs: [build, installer]

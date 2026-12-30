@@ -491,7 +491,7 @@ namespace MonoTorrent.Client
         internal async ReusableTask MoveFilesAsync (IList<ITorrentManagerFile> files, string newRoot, bool overwrite)
         {
             foreach (TorrentFileInfo file in files) {
-                var paths = TorrentFileInfo.GetNewPaths (Path.GetFullPath (Path.Combine (newRoot, file.Path)), Settings.UsePartialFiles, file.FullPath == file.DownloadCompleteFullPath);
+                var paths = TorrentFileInfo.GetNewPaths (PathValidator.Combine (newRoot, file.Path), Settings.UsePartialFiles, file.FullPath == file.DownloadCompleteFullPath);
                 await MoveFileAsync (file, paths, overwrite);
             }
         }
