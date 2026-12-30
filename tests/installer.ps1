@@ -227,7 +227,7 @@ Test-Installed $odd
 Set-Content -LiteralPath "$odd\Assets\mine.txt" 'mine'
 Uninstall-Quietly
 Test-Unregistered Peerwave
-Check 'only the foreign file is left' (WaitFor { "$(Get-ChildItem -LiteralPath $odd -Recurse -File -Force | ForEach-Object Name)" -eq 'mine.txt' })
+Check 'only the foreign file is left' (WaitFor { try { "$(Get-ChildItem -LiteralPath $odd -Recurse -File -Force | ForEach-Object Name)" -eq 'mine.txt' } catch { $false } }) # listing fails while a folder is being deleted
 
 Step 'Uninstall in the window and keep the settings'
 Install-Peerwave
