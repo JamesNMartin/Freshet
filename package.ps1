@@ -12,19 +12,19 @@ function Publish([string]$Project, [string]$Folder, [string[]]$More) {
     if ($LASTEXITCODE) { throw "Publishing $Project failed." }
 }
 
-$app = Join-Path $work 'Freshet'
-Publish 'Freshet.App' $app @('-p:Platform=x64')
-if (-not (Test-Path "$app/Freshet.exe")) { throw 'Freshet.exe was not built.' }
+$app = Join-Path $work 'Peerwave'
+Publish 'Peerwave.App' $app @('-p:Platform=x64')
+if (-not (Test-Path "$app/Peerwave.exe")) { throw 'Peerwave.exe was not built.' }
 Copy-Item "$root/LICENSE", "$root/README.md", "$root/THIRD-PARTY-NOTICES.md" $app
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $payload = Join-Path $work 'program.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($app, $payload, 'Optimal', $false)
-Publish 'Freshet.Setup' "$work/setup" @("-p:Payload=$payload")
-Copy-Item "$work/setup/Freshet-Setup.exe" "$out/Freshet-$version-x64-Setup.exe" -Force
+Publish 'Peerwave.Setup' "$work/setup" @("-p:Payload=$payload")
+Copy-Item "$work/setup/Peerwave-Setup.exe" "$out/Peerwave-$version-x64-Setup.exe" -Force
 
-$zip = "$out/Freshet-$version-win-x64.zip"
+$zip = "$out/Peerwave-$version-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 [IO.Compression.ZipFile]::CreateFromDirectory($app, $zip, 'Optimal', $true)
 Remove-Item -Recurse -Force $work
-Get-ChildItem $out -File -Filter "Freshet-$version-*" | ForEach-Object { '{0}  {1:N1} MB  SHA-256 {2}' -f $_.Name, ($_.Length / 1MB), (Get-FileHash $_).Hash }
+Get-ChildItem $out -File -Filter "Peerwave-$version-*" | ForEach-Object { '{0}  {1:N1} MB  SHA-256 {2}' -f $_.Name, ($_.Length / 1MB), (Get-FileHash $_).Hash }

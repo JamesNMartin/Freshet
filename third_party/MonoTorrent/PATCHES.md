@@ -3,7 +3,7 @@
 Source: https://github.com/alanmcgovern/monotorrent at commit `d66fb44` (MIT, see LICENSE).
 Tests, samples and packaging targets are omitted, and the projects target `net11.0`.
 
-Changes, all made so that no socket or DNS query can escape the network Freshet selects:
+Changes, all made so that no socket or DNS query can escape the network Peerwave selects:
 
 | File | Change |
 | --- | --- |
@@ -12,7 +12,7 @@ Changes, all made so that no socket or DNS query can escape the network Freshet 
 | `MonoTorrent.Dht/.../InitialiseTask.cs` | Uses `NetworkHooks` rather than `System.Net.Dns` |
 | `MonoTorrent.Trackers/.../IUdpTrackerChannel.cs` | New. Replaceable datagram channel |
 | `MonoTorrent.Trackers/.../UdpTrackerConnection.cs` | Uses the channel rather than a private `UdpClient` |
-| `GitInfoHelper.cs` | Fixed version; peer ID prefix `WN` so peers see Freshet, not MonoTorrent |
+| `GitInfoHelper.cs` | Fixed version; peer ID prefix `WN` so peers see Peerwave, not MonoTorrent |
 
 Upstream bugs fixed here:
 

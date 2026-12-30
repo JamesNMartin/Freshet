@@ -1,4 +1,4 @@
-// Freshet patch: see PATCHES.md. Upstream resolves DHT bootstrap routers with System.Net.Dns directly,
+// Peerwave patch: see PATCHES.md. Upstream resolves DHT bootstrap routers with System.Net.Dns directly,
 // which cannot be redirected through Factories.
 using System;
 using System.Net;

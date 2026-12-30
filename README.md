@@ -1,4 +1,4 @@
-# Freshet
+# Peerwave
 
 A BitTorrent client for Windows 11, written in C# on .NET 11 and WinUI 3, with a VPN tunnel built into the app. It works with Mullvad, NordVPN, Private Internet Access, ExpressVPN and any other service that offers WireGuard or OpenVPN files.
 
@@ -34,10 +34,10 @@ What does not go through the tunnel:
 
 Good to know:
 
-- With Mullvad, Freshet registers as a device of its own and takes up one of the five on your account. Removing the VPN from Freshet removes the device.
+- With Mullvad, Peerwave registers as a device of its own and takes up one of the five on your account. Removing the VPN from Peerwave removes the device.
 - Versions up to 0.7.0 could sign in to NordVPN with an access token. Later versions cannot: add files from your Nord Account instead, then remove the old sign-in. Torrents stay blocked until you do, unless you turned the VPN rule off.
 - Most VPNs do not forward ports, so other peers cannot connect to you. Downloads work, but you may upload to fewer peers. If your provider gives you a fixed forwarded port, enter it as the port for incoming connections. Port forwarding by Private Internet Access is not supported.
-- OpenVPN files cannot use `tap`, static keys, a proxy, one-time codes, password-protected private keys or modified versions of the protocol. Freshet says so when you add such a file. Scripts and commands in a file are never run.
+- OpenVPN files cannot use `tap`, static keys, a proxy, one-time codes, password-protected private keys or modified versions of the protocol. Peerwave says so when you add such a file. Scripts and commands in a file are never run.
 - IKEv2, L2TP, SSTP and the providers' own protocols, such as Lightway, are not supported.
 - If your VPN's own app is also connected, the torrent tunnel should run inside its tunnel, which is slower. This has not been tested.
 
@@ -59,12 +59,12 @@ I2P, WebTorrent, most of libtorrent's fine tuning options (this app uses another
 
 ## Download
 
-Releases are on the [releases page](../../releases). Freshet needs 64-bit Windows 11.
+Releases are on the [releases page](../../releases). Peerwave needs 64-bit Windows 11.
 
-- **Setup** installs for your account, without administrator rights. Run a newer one to update; Freshet shows a link when there is one. Uninstall it in Windows Settings, under Apps. `--silent` asks nothing, and `--folder <folder>` chooses the place.
+- **Setup** installs for your account, without administrator rights. Run a newer one to update; Peerwave shows a link when there is one. Uninstall it in Windows Settings, under Apps. `--silent` asks nothing, and `--folder <folder>` chooses the place.
 - **The zip** runs from any folder without installing. It uses the same settings as the installed app.
 
-Up to 0.5.0 the app was called WinTorrent. Freshet takes over its settings, torrents and VPN sign-ins the first time it starts, and its setup replaces an installed WinTorrent.
+The app was called WinTorrent up to 0.5.0, and then Freshet up to 0.7.1. Peerwave takes over the settings, torrents and VPN sign-ins of both the first time it starts, and its setup replaces an installed Freshet or WinTorrent. If one of them was your default for torrent files or magnet links, choose Peerwave in Windows Settings once.
 
 The files are not signed, so Windows may warn you the first time.
 
@@ -73,18 +73,18 @@ The files are not signed, so Windows may warn you the first time.
 You need Windows 11 and the .NET 11 SDK.
 
 ```powershell
-dotnet publish src/Freshet.App -c Release -o artifacts/Freshet
+dotnet publish src/Peerwave.App -c Release -o artifacts/Peerwave
 ```
 
 ### Visual Studio
 
-Open `Freshet.slnx` in Visual Studio 2026 with the .NET desktop and WinUI workloads. `Freshet.App` is the project to start; choose `x64` and press F5. The second launch profile keeps test data in `artifacts/debug-data`, apart from your real settings. To make a release, right-click the project, choose Publish, and use the `Release-x64` profile.
+Open `Peerwave.slnx` in Visual Studio 2026 with the .NET desktop and WinUI workloads. `Peerwave.App` is the project to start; choose `x64` and press F5. The second launch profile keeps test data in `artifacts/debug-data`, apart from your real settings. To make a release, right-click the project, choose Publish, and use the `Release-x64` profile.
 
 ### Running it
 
-The release ends up in `artifacts/Freshet`. Start `artifacts/Freshet/Freshet.exe`. The folder is self-contained and can be copied anywhere.
+The release ends up in `artifacts/Peerwave`. Start `artifacts/Peerwave/Peerwave.exe`. The folder is self-contained and can be copied anywhere.
 
-Command line: `Freshet.exe [--data folder] [--minimized] [torrent files or links]`. Settings and torrents are kept in `%LOCALAPPDATA%\Freshet` unless `--data` says otherwise.
+Command line: `Peerwave.exe [--data folder] [--minimized] [torrent files or links]`. Settings and torrents are kept in `%LOCALAPPDATA%\Peerwave` unless `--data` says otherwise.
 
 ### Publishing a release
 
@@ -97,21 +97,21 @@ Search plugins need Python 3. A plugin is a program that runs with your rights, 
 ## Tests
 
 ```powershell
-dotnet run --project tests/Freshet.Tests -- -parallelMode none
+dotnet run --project tests/Peerwave.Tests -- -parallelMode none
 ```
 
-The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, so they need WSL. The OpenVPN tests talk to a real OpenVPN server in WSL, too. Tests whose server is missing are skipped. Set `FRESHET_SLOW_TESTS=1` to include the test that waits for a key change. `FRESHET_ONLINE_TESTS=1` adds those that download the country list and the server list of Private Internet Access.
+The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, so they need WSL. The OpenVPN tests talk to a real OpenVPN server in WSL, too. Tests whose server is missing are skipped. Set `PEERWAVE_SLOW_TESTS=1` to include the test that waits for a key change. `PEERWAVE_ONLINE_TESTS=1` adds those that download the country list and the server list of Private Internet Access.
 
-`tests/installer.ps1` runs the real setup program: it installs, updates from WinTorrent 0.5.0 and uninstalls. It deletes the settings in your account, so leave it to GitHub Actions, which runs it on every pull request and before every release.
+`tests/installer.ps1` runs the real setup program: it installs, updates from WinTorrent 0.5.0 and Freshet 0.7.1, and uninstalls. It deletes the settings in your account, so leave it to GitHub Actions, which runs it on every pull request and before every release.
 
 ## Layout
 
 | Folder | Content |
 | --- | --- |
-| `src/Freshet.Network` | WireGuard, OpenVPN, the TCP/IP stack, DNS, proxies and the VPN services |
-| `src/Freshet.Core` | Torrent session, settings, feeds, search, automation and the web interface |
-| `src/Freshet.App` | The WinUI 3 app, which also installs and removes itself |
-| `src/Freshet.Setup` | The setup file: unpacks the app and starts its setup window |
+| `src/Peerwave.Network` | WireGuard, OpenVPN, the TCP/IP stack, DNS, proxies and the VPN services |
+| `src/Peerwave.Core` | Torrent session, settings, feeds, search, automation and the web interface |
+| `src/Peerwave.App` | The WinUI 3 app, which also installs and removes itself |
+| `src/Peerwave.Setup` | The setup file: unpacks the app and starts its setup window |
 | `third_party/MonoTorrent` | The BitTorrent engine, with the changes listed in its `PATCHES.md` |
 
-Freshet's own code is under the [MIT licence](LICENSE). Licences of the parts by others are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). What the app stores and sends is in the [privacy policy](PRIVACY.md).
+Peerwave's own code is under the [MIT licence](LICENSE). Licences of the parts by others are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). What the app stores and sends is in the [privacy policy](PRIVACY.md).

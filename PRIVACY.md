@@ -1,19 +1,19 @@
-# Freshet privacy policy
+# Peerwave privacy policy
 
-Last updated: 29 December 2026. Describes Freshet 0.7.1, and says where earlier versions differ.
+Last updated: 29 December 2026. Describes version 0.7.1 and later, and says where earlier versions differ. The app was called Freshet up to 0.7.1, and WinTorrent up to 0.5.0.
 
-Freshet is a BitTorrent client for Windows. This policy says what it keeps on your computer, what it sends, and to whom.
+Peerwave is a BitTorrent client for Windows. This policy says what it keeps on your computer, what it sends, and to whom.
 
 ## In short
 
-- The people who make Freshet receive nothing from the app. It has no account, no advertising, no analytics and no crash reporting, and we run no server that it talks to. Its check for new versions asks GitHub.
+- The people who make Peerwave receive nothing from the app. It has no account, no advertising, no analytics and no crash reporting, and we run no server that it talks to. Its check for new versions asks GitHub.
 - Your settings, torrent list and VPN sign-ins stay on your computer.
 - BitTorrent is not anonymous. The trackers and peers of a torrent see an internet address and what is being shared. With the VPN on, that is the address of the VPN server. Without it, it is your own.
-- Freshet talks to other companies only to do what you use it for, such as signing in to your VPN service. They are listed below, and their own privacy policies apply to what they receive.
+- Peerwave talks to other companies only to do what you use it for, such as signing in to your VPN service. They are listed below, and their own privacy policies apply to what they receive.
 
 ## What is kept on your computer
 
-Freshet keeps its data in `%LOCALAPPDATA%\Freshet`, or in the folder you choose with `--data`.
+Peerwave keeps its data in `%LOCALAPPDATA%\Peerwave`, or in the folder you choose with `--data`. The first time it starts, it moves the data that Freshet or WinTorrent kept beside it to that folder.
 
 | What | Protection |
 | --- | --- |
@@ -28,9 +28,9 @@ Freshet keeps its data in `%LOCALAPPDATA%\Freshet`, or in the folder you choose 
 
 Addresses of feeds and trackers can contain a personal key from the site they belong to. Those addresses are not encrypted.
 
-Freshet 0.7.0 and earlier could also sign in to NordVPN. They sent your access token to `api.nordvpn.com` once, kept the key it returned with your other VPN sign-ins, and asked there for the server list. Later versions contact NordVPN only through the servers in files you add. A key saved before stays encrypted on your computer, unused, until you remove that VPN.
+Versions up to 0.7.0 could also sign in to NordVPN. They sent your access token to `api.nordvpn.com` once, kept the key it returned with your other VPN sign-ins, and asked there for the server list. Later versions contact NordVPN only through the servers in files you add. A key saved before stays encrypted on your computer, unused, until you remove that VPN.
 
-What you search for is not saved by Freshet.
+What you search for is not saved by Peerwave.
 
 Files you download are saved where you choose. If you turn it on, copies of `.torrent` files go to a folder you choose too.
 
@@ -57,31 +57,31 @@ This traffic goes through the VPN tunnel. While the tunnel is down it is blocked
 | To | What | When |
 | --- | --- | --- |
 | Trackers of your torrents | Which torrent, how much you have sent and received, a port, and a random identifier for the session | While a torrent runs |
-| Other peers | The parts of the torrent you have, the data itself, and an identifier that shows the app is Freshet | While a torrent runs |
+| Other peers | The parts of the torrent you have, the data itself, and an identifier that shows the app is Peerwave | While a torrent runs |
 | The DHT, a public network that finds peers without a tracker. It starts from public servers such as `router.bittorrent.com` and `dht.transmissionbt.com` | Which torrents you look for or share | While DHT is on, which it is at first |
 | Name services: your VPN's, or Quad9 and Cloudflare if the VPN names none | Names of trackers and sites. If you turn on host names of peers, the addresses of peers | When needed |
 | Mullvad (`am.i.mullvad.net`) or Cloudflare (`www.cloudflare.com`) | A request with no content, which shows the address others see | After the tunnel connects |
 | DB-IP (`download.db-ip.com`) | A request for the country list. Peers are looked up on your computer, not at DB-IP | About once a month, while showing countries is on, which it is at first |
-| GitHub (`github.com`) | A request for the page of the latest release, which names the app Freshet but not your version | When Freshet starts and about once a day, while looking for new versions is on, which it is at first, and when you check by hand |
+| GitHub (`github.com`) | A request for the page of the latest release, which names the app Peerwave but not your version | When Peerwave starts and about once a day, while looking for new versions is on, which it is at first, and when you check by hand |
 | Feeds, tracker lists, search sites, search plugins and torrent links you add | The request, your search words, and any key or cookie you set for that site | When you use them |
 | Your mail server | Your sign-in and a message with the torrent's name, size and folder | If you set up mail |
 | DynDNS or No-IP, and `checkip.dyndns.org` | Your sign-in, host name and current address | If you set up dynamic DNS |
 
-Without the VPN, Freshet may also look for peers on your home network and ask your router to open a port. You can switch both off.
+Without the VPN, Peerwave may also look for peers on your home network and ask your router to open a port. You can switch both off.
 
 ### To others you let in
 
 - **Web interface.** It is off until you turn it on and set a password. Whoever signs in can see and control your torrents, read the log, and read and change most settings, but not your passwords. If you open it to your network without a certificate, that traffic is not encrypted.
 - **Built-in tracker.** It is off until you turn it on. It tells peers of the torrents it serves about each other.
-- **Search plugins and programs you choose to run** are not part of Freshet. They run with your rights on your computer, and what they do is up to them.
+- **Search plugins and programs you choose to run** are not part of Peerwave. They run with your rights on your computer, and what they do is up to them.
 
 ## Windows and Microsoft
 
-Freshet contains the Windows App SDK and .NET from Microsoft. Windows and these components may send diagnostic data to Microsoft, depending on your Windows settings. Freshet neither receives nor controls it. See the [Microsoft privacy statement](https://aka.ms/privacy). If you get Freshet from the Microsoft Store or from GitHub, they process your download under their own policies.
+Peerwave contains the Windows App SDK and .NET from Microsoft. Windows and these components may send diagnostic data to Microsoft, depending on your Windows settings. Peerwave neither receives nor controls it. See the [Microsoft privacy statement](https://aka.ms/privacy). If you get Peerwave from the Microsoft Store or from GitHub, they process your download under their own policies.
 
 ## Your choices
 
-- Remove a VPN on the VPN page. Its sign-in is deleted from your computer, and for Mullvad, Freshet also removes the device from your account.
+- Remove a VPN on the VPN page. Its sign-in is deleted from your computer, and for Mullvad, Peerwave also removes the device from your account.
 - Turn off DHT, peer exchange, local peer discovery, peer countries, feeds, mail, dynamic DNS, the look for new versions and the web interface in Settings.
 - Delete everything by choosing "Also delete my settings, torrent list and VPN sign-ins" when you uninstall, or by deleting the data folder. If you leave that choice off, the data stays. Your downloaded files always stay.
 
@@ -89,7 +89,7 @@ Because we receive no data about you, we have none to show, correct or delete. F
 
 ## Children
 
-Freshet is not meant for children, and we do not knowingly collect data about them.
+Peerwave is not meant for children, and we do not knowingly collect data about them.
 
 ## Changes and contact
 

@@ -6,7 +6,7 @@ Nothing here has been submitted. It leaves out the names of other torrent client
 
 | Field | Text |
 | --- | --- |
-| Product name | Freshet |
+| Product name | Peerwave |
 | Category | Utilities + tools |
 | Price | Free |
 | Privacy policy | `https://github.com/JamesNMartin/Freshet/blob/main/PRIVACY.md`, once it is on `main` |
@@ -22,12 +22,12 @@ Nothing here has been submitted. It leaves out the names of other torrent client
 
 ## Description
 
-> Freshet needs a VPN subscription or VPN server of your own for its built-in tunnel. It does not include one. You can also turn the tunnel off and use your normal connection.
+> Peerwave needs a VPN subscription or VPN server of your own for its built-in tunnel. It does not include one. You can also turn the tunnel off and use your normal connection.
 >
-> Freshet downloads and shares files with the BitTorrent protocol. It suits large files that their makers offer as torrents, such as Linux systems, open data sets, free software and public domain films.
+> Peerwave downloads and shares files with the BitTorrent protocol. It suits large files that their makers offer as torrents, such as Linux systems, open data sets, free software and public domain films.
 >
 > A TUNNEL JUST FOR TORRENTS
-> Add a WireGuard or OpenVPN file from your VPN service or your own server. Freshet opens the tunnel inside the app, so your browser and other programs keep their normal connection. No network adapter is installed and no administrator rights are needed. When the tunnel is down, torrents wait instead of switching to your own connection.
+> Add a WireGuard or OpenVPN file from your VPN service or your own server. Peerwave opens the tunnel inside the app, so your browser and other programs keep their normal connection. No network adapter is installed and no administrator rights are needed. When the tunnel is down, torrents wait instead of switching to your own connection.
 >
 > EVERYTHING IN ITS PLACE
 > Sort torrents with categories and tags, choose which files to download first, set speed limits by the clock, and decide when sharing stops.
@@ -41,7 +41,7 @@ Nothing here has been submitted. It leaves out the names of other torrent client
 > GOOD TO KNOW
 > A VPN does not make you anonymous, and peers and trackers always see the address your torrents use. Most VPNs do not let other peers connect to you, so uploads can be slower. Tunnels that need a one-time code, tap mode or a provider's own protocol are not supported.
 >
-> Only download and share files that you have the right to. Freshet is an independent project and is not affiliated with or endorsed by any VPN service, the WireGuard project, OpenVPN Inc. or the makers of any other torrent client.
+> Only download and share files that you have the right to. Peerwave is an independent project and is not affiliated with or endorsed by any VPN service, the WireGuard project, OpenVPN Inc. or the makers of any other torrent client.
 
 ## Product features
 
@@ -64,15 +64,15 @@ At most seven, 40 characters each and 21 different words in all.
 
 ## Copyright and trademark info
 
-> WireGuard is a registered trademark of Jason A. Donenfeld. OpenVPN is a registered trademark of OpenVPN Inc. Freshet is not affiliated with either.
+> WireGuard is a registered trademark of Jason A. Donenfeld. OpenVPN is a registered trademark of OpenVPN Inc. Peerwave is not affiliated with either.
 
 ## Licence terms
 
-> Freshet's own code is licensed under the MIT licence. The app includes the Windows App SDK, © Microsoft Corporation, under the Microsoft Software License Terms. You may use those parts only as part of Freshet, and may not reverse engineer them, except where the law allows it, or distribute them on their own. They come without warranty from Microsoft. Notices for other included software are in THIRD-PARTY-NOTICES.md, which comes with the app.
+> Peerwave's own code is licensed under the MIT licence. The app includes the Windows App SDK, © Microsoft Corporation, under the Microsoft Software License Terms. You may use those parts only as part of Peerwave, and may not reverse engineer them, except where the law allows it, or distribute them on their own. They come without warranty from Microsoft. Notices for other included software are in THIRD-PARTY-NOTICES.md, which comes with the app.
 
 ## Notes for certification
 
-> Freshet is a BitTorrent client. It contains no content, no list of torrents and no links to any.
+> Peerwave is a BitTorrent client. It contains no content, no list of torrents and no links to any.
 > To test without a VPN: open VPN and choose "Do not use the VPN: torrents use my own connection". Then add the torrent file of a current Ubuntu release from ubuntu.com.
 > The tunnel is user-mode code inside the app. It installs no driver, service or network adapter.
 > For an MSIX package, runFullTrust is needed because this is a WinUI 3 desktop app that reads and writes files in folders the user chooses, accepts connections from peers, and can start a program the user has set up.
