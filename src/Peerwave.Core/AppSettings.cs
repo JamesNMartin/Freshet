@@ -207,6 +207,8 @@ public sealed class AppSettings
     /// <summary>Reverse proxies whose X-Forwarded-For header is believed.</summary>
     public List<string> WebTrustedProxies { get; set; } = [];
     public List<string> WebHeaders { get; set; } = [];
+    /// <summary>Folders the web interface may save in, besides those already chosen in the app.</summary>
+    public List<string> WebSaveFolders { get; set; } = [];
     /// <summary>A folder with another web interface, holding "public" and optionally "private".</summary>
     public string WebFolder { get; set; } = "";
     public string WebCertificatePath { get; set; } = "";

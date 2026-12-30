@@ -31,3 +31,6 @@ Upstream bugs fixed here:
 | `BEncodeDecoder.*.cs` | Lists and dictionaries could be nested without a limit, which ended the process. The limit is 256, as in `BEncodeReader` |
 | `PathValidator.cs`, `Torrent.cs`, `TorrentManager.cs`, `DiskManager.cs` | File names were only checked in some torrent formats and not for every kind of path. All are checked now, and the resulting path has to be inside the torrent's folder |
 | `MetadataMode.cs` | Metadata that matched the magnet link but could not be used was downloaded again without end. It is an error now |
+| `MetadataMode.cs` | A peer's claim about the size of a magnet's metadata was reserved in memory without a limit. The limit is 32 MiB |
+| `HTTPTrackerConnection.cs` | Responses were read without a limit. The limit is 4 MiB after decompression |
+| `AnnouncedPeers.cs` (new), `MessageLoop.cs`, `DhtEngine.cs` | Peers announced over DHT were kept for good, once for every announce. They expire after 45 minutes, and there is a limit |

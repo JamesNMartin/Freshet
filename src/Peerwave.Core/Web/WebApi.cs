@@ -55,7 +55,7 @@ sealed class WebApi(WebContext context)
             case "app/preferences": return WebPreferences.Read(Session.Settings);
             case "app/defaultSavePath": return Session.Settings.SavePath;
             case "app/networkInterfaceList" or "app/networkInterfaceAddressList": return new JsonArray();
-            case "app/setPreferences": await context.ApplySettings(WebPreferences.Apply(Session.Settings, p.Need("json"))).ConfigureAwait(false); return null;
+            case "app/setPreferences": await context.ApplySettings(WebPreferences.Apply(Session.Settings, p.Need("json"), ApprovedFolders())).ConfigureAwait(false); return null;
             case "app/shutdown": context.Shutdown(); return null;
             default: throw Unknown();
         }
@@ -107,7 +107,7 @@ sealed class WebApi(WebContext context)
             case "transfer/setDownloadLimit" or "transfer/setUploadLimit":
                 var down = action == "transfer/setDownloadLimit";
                 var name = (s.AltSpeedEnabled ? "alt_" : "") + (down ? "dl_limit" : "up_limit");
-                await context.ApplySettings(WebPreferences.Apply(s, new JsonObject { [name] = Kibibytes(p.Need("limit")) * 1024L }.ToJsonString())).ConfigureAwait(false);
+                await context.ApplySettings(WebPreferences.Apply(s, new JsonObject { [name] = Kibibytes(p.Need("limit")) * 1024L }.ToJsonString(), [])).ConfigureAwait(false);
                 return null;
             case "transfer/banPeers":
                 foreach (var peer in p.List("peers"))
@@ -341,7 +341,7 @@ sealed class WebApi(WebContext context)
                 int? Minutes(string name) => p.Number(name, -2) is > -2 and var m ? m : null;
                 return await Each(h => Session.SetShareLimitsAsync(h, ratio, Minutes("seedingTimeLimit"), Minutes("inactiveSeedingTimeLimit"), null)).ConfigureAwait(false);
             case "torrents/setLocation":
-                var location = WebPreferences.Folder(p.Need("location"));
+                var location = Folder(p.Need("location"));
                 return await Each(h => Session.SetLocationAsync(h, location)).ConfigureAwait(false);
             case "torrents/setAutoManagement": return await Each(h => Session.SetAutoManagedAsync(h, p.Flag("enable"))).ConfigureAwait(false);
             case "torrents/setSuperSeeding": return await Each(h => Session.SetSuperSeedingAsync(h, p.Flag("value"))).ConfigureAwait(false);
@@ -389,14 +389,23 @@ sealed class WebApi(WebContext context)
         }
     }
 
-    static string Optional(string path) => path.Length == 0 ? "" : WebPreferences.Folder(path);
+    /// <summary>Remote users may save in these and in what is below them. All of them were chosen in the app, or are inside one that was.</summary>
+    List<string> ApprovedFolders()
+    {
+        var s = Session.Settings;
+        return [s.SavePath, s.IncompletePath, .. s.WebSaveFolders, .. s.WatchFolders.Select(w => w.SavePath), .. context.Rss.Rules.Select(r => r.SavePath),
+            .. Session.Categories.Values.SelectMany(c => (string[])[c.SavePath, c.IncompletePath]).Where(f => f.Length > 0).Select(f => Path.Combine(s.SavePath, f))];
+    }
+
+    string Folder(string path) => WebPreferences.Approve(WebPreferences.Folder(path), ApprovedFolders());
+    string Optional(string path) => path.Length == 0 ? "" : Folder(path);
 
     async Task<object?> AddAsync(WebParameters p)
     {
         var options = new AddOptions
         {
-            SavePath = p["savepath"].Length > 0 ? WebPreferences.Folder(p["savepath"]) : null,
-            IncompletePath = p.Flag("useDownloadPath") && p["downloadPath"].Length > 0 ? WebPreferences.Folder(p["downloadPath"]) : null,
+            SavePath = p["savepath"].Length > 0 ? Folder(p["savepath"]) : null,
+            IncompletePath = p.Flag("useDownloadPath") && p["downloadPath"].Length > 0 ? Folder(p["downloadPath"]) : null,
             Category = p["category"], Tags = p.List("tags", ','), Stopped = p.Maybe("stopped") ?? p.Maybe("paused"), SkipCheck = p.Flag("skip_checking"), Sequential = p.Flag("sequentialDownload"),
             EdgesFirst = p.Flag("firstLastPiecePrio"), AutoManaged = p.Maybe("autoTMM"), Name = p["rename"], TopOfQueue = p.Maybe("addToTopOfQueue"), Forced = p.Flag("forced"),
             DownloadLimit = Kibibytes(p["dlLimit"]), UploadLimit = Kibibytes(p["upLimit"]),
@@ -509,7 +518,7 @@ sealed class WebApi(WebContext context)
         ["torrentParams"] = new JsonObject { ["category"] = r.Category, ["tags"] = Strings(r.Tags), ["save_path"] = r.SavePath, ["stopped"] = r.AddStopped, ["content_layout"] = r.Layout?.ToString() },
     };
 
-    static RssRule RuleFromJson(string name, string text, RssRule? existing)
+    RssRule RuleFromJson(string name, string text, RssRule? existing)
     {
         var j = JsonNode.Parse(text)?.AsObject() ?? throw new ArgumentException("The rule could not be read.");
         var more = j["torrentParams"] as JsonObject ?? [];

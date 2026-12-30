@@ -1,6 +1,6 @@
 # Peerwave privacy policy
 
-Last updated: 30 December 2026. Describes Peerwave 0.8.1, and says where earlier versions differ. The app was called Freshet up to 0.7.1, and WinTorrent up to 0.5.0.
+Last updated: 30 December 2026. Describes Peerwave 0.8.2, and says where earlier versions differ. The app was called Freshet up to 0.7.1, and WinTorrent up to 0.5.0.
 
 Peerwave is a BitTorrent client for Windows. This policy says what it keeps on your computer, what it sends, and to whom.
 
@@ -71,7 +71,7 @@ Without the VPN, Peerwave may also look for peers on your home network and ask y
 
 ### To others you let in
 
-- **Web interface.** It is off until you turn it on and set a password. Whoever signs in can see and control your torrents, read the log, and read and change most settings, but not your passwords. If you open it to your network without a certificate, that traffic is not encrypted.
+- **Web interface.** It is off until you turn it on and set a password. Whoever signs in can see and control your torrents, read the log, and read and change most settings, but not your passwords. Since 0.8.2 it can only save downloads in folders you chose in the app. If you open it to your network without a certificate, that traffic is not encrypted. Peerwave can make a certificate for you, whose key stays on your computer.
 - **Built-in tracker.** It is off until you turn it on. It tells peers of the torrents it serves about each other.
 - **Search plugins and programs you choose to run** are not part of Peerwave. They run with your rights on your computer, and what they do is up to them.
 

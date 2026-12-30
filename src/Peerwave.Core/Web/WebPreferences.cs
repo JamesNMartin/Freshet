@@ -111,7 +111,8 @@ static class WebPreferences
         return json;
     }
 
-    public static AppSettings Apply(AppSettings current, string json)
+    /// <param name="approved">The folders that may be chosen, see <see cref="Approve"/>.</param>
+    public static AppSettings Apply(AppSettings current, string json, IReadOnlyCollection<string> approved)
     {
         var next = current.Clone();
         using var document = JsonDocument.Parse(json);
@@ -124,6 +125,11 @@ static class WebPreferences
         {
             throw new ArgumentException("A preference has the wrong type.", ex);
         }
+        // Checked against the folders as they were, so one request cannot approve a folder for itself.
+        if (next.SavePath != current.SavePath)
+            Approve(next.SavePath, approved);
+        if (next.IncompletePath != current.IncompletePath && next.IncompletePath.Length > 0)
+            Approve(next.IncompletePath, approved);
         return next;
     }
 
@@ -141,8 +147,8 @@ static class WebPreferences
     static List<string> Lines(JsonElement value) => [.. (value.GetString() ?? "").Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
     /// <summary>
-    /// Remote users may choose any local folder, but not a network share: opening one would contact that server outside the tunnel
-    /// and offer it this user's Windows credentials.
+    /// Remote users may not name a network share: opening one would contact that server outside the tunnel and offer it this
+    /// user's Windows credentials.
     /// </summary>
     public static string Folder(string path)
     {
@@ -150,5 +156,20 @@ static class WebPreferences
         if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\')
             throw new ArgumentException("Enter a full path to a local folder, such as D:\\Downloads.");
         return Path.GetFullPath(path);
+    }
+
+    /// <summary>
+    /// Remote users may only save inside folders that were chosen in the app. Anywhere else, such as the Startup folder, a
+    /// download could become a program that Windows runs.
+    /// </summary>
+    public static string Approve(string path, IEnumerable<string> approved)
+    {
+        static string Closed(string folder) => Path.GetFullPath(folder).Replace('/', '\\').TrimEnd('\\') + '\\';
+        if (!approved.Any(a => a.Length > 0 && Closed(path).StartsWith(Closed(a), StringComparison.OrdinalIgnoreCase)))
+        {
+            Log.Warn($"The web interface was asked to save in \"{path}\", which is not an approved folder. It can be added in Settings, under Remote access.");
+            throw new WebException(409, "That folder is not approved for the web interface. Add it in Peerwave on the computer itself: Settings, Remote access.");
+        }
+        return path;
     }
 }

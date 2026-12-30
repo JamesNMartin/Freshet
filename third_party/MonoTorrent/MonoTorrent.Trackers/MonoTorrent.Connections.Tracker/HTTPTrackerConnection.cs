@@ -48,6 +48,12 @@ namespace MonoTorrent.Connections.Tracker
 {
     public class HttpTrackerConnection : ITrackerConnection
     {
+        /// <summary>
+        /// The most bytes which will be read from one response, after decompression. 100 peers are asked for, and
+        /// this has space for tens of thousands.
+        /// </summary>
+        internal const int MaxResponseSize = 4 * 1024 * 1024;
+
         static readonly BEncodedString FilesKey = new BEncodedString ("files");
 
         static readonly Logger logger = Logger.Create (nameof (HttpTrackerConnection));
@@ -215,25 +221,15 @@ namespace MonoTorrent.Connections.Tracker
 
         static async Task<BEncodedDictionary> DecodeResponseAsync (HttpResponseMessage response)
         {
-            int bytesRead = 0;
-            int totalRead = 0;
             byte[] buffer = new byte[2048];
-
-            long contentLength = response.Content.Headers.ContentLength ?? -1;
-            using var dataStream = new MemoryStream (contentLength > 0 ? (int) contentLength : 256);
+            using var dataStream = new MemoryStream ();
             using (Stream reader = await response.Content.ReadAsStreamAsync ()) {
-                // If there is a ContentLength, use that to decide how much we read.
-                if (contentLength > 0) {
-                    while ((bytesRead = await reader.ReadAsync (buffer, 0, (int) Math.Min (contentLength - totalRead, buffer.Length)).ConfigureAwait (false)) > 0) {
-                        dataStream.Write (buffer, 0, bytesRead);
-                        totalRead += bytesRead;
-                        if (totalRead == contentLength)
-                            break;
-                    }
-                } else    // A compact response doesn't always have a content length, so we
-                {       // just have to keep reading until we think we have everything.
-                    while ((bytesRead = await reader.ReadAsync (buffer, 0, buffer.Length).ConfigureAwait (false)) > 0)
-                        dataStream.Write (buffer, 0, bytesRead);
+                // The length is counted here because the tracker can leave it out, state it wrongly, or compress the response.
+                int bytesRead;
+                while ((bytesRead = await reader.ReadAsync (buffer, 0, buffer.Length).ConfigureAwait (false)) > 0) {
+                    if (dataStream.Length + bytesRead > MaxResponseSize)
+                        throw new TrackerException ("The tracker's response is too large");
+                    dataStream.Write (buffer, 0, bytesRead);
                 }
             }
             dataStream.Seek (0, SeekOrigin.Begin);

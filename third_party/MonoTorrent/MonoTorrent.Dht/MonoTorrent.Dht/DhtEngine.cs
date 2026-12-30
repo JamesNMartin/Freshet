@@ -110,7 +110,8 @@ namespace MonoTorrent.Dht
         IEnumerable<Node> PendingNodes { get; set; }
         internal RoutingTable RoutingTable { get; }
         internal TokenManager TokenManager { get; }
-        internal Dictionary<NodeId, List<Node>> Torrents { get; }
+        internal AnnouncedPeers Torrents { get; }
+        internal TimeSpan Uptime => TimeSpan.FromMilliseconds (Environment.TickCount64);
 
         public DhtEngine ()
         {
@@ -122,11 +123,13 @@ namespace MonoTorrent.Dht
             RoutingTable = new RoutingTable ();
             State = DhtState.NotReady;
             TokenManager = new TokenManager ();
-            Torrents = new Dictionary<NodeId, List<Node>> ();
+            Torrents = new AnnouncedPeers ();
 
             MainLoop.QueueTimeout (TimeSpan.FromMinutes (5), () => {
-                if (!Disposed)
+                if (!Disposed) {
                     TokenManager.RefreshTokens ();
+                    Torrents.RemoveExpired (Uptime);
+                }
                 return !Disposed;
             });
         }

@@ -118,6 +118,11 @@ namespace MonoTorrent.Client.Modes
             }
         }
 
+        /// <summary>
+        /// The largest metadata which will be fetched from peers. Torrents with hundreds of thousands of files or pieces stay well below it.
+        /// </summary>
+        internal const int MaxMetadataSize = 32 * 1024 * 1024;
+
         static readonly TimeSpan timeout = TimeSpan.FromSeconds (10);
         string savePath;
         bool stopWhenDone;
@@ -339,7 +344,8 @@ namespace MonoTorrent.Client.Modes
 
             if (id.ExtensionSupports.Supports (MessageEncoder.Extended.MetadataExchangeSupport.Name)) {
                 var metadataSize = message.MetadataBytes.GetValueOrDefault (0);
-                if (Stream == null && metadataSize > 0) {
+                // The size is the peer's claim and is reserved at once, so an impossible one is ignored. Another peer can still provide it.
+                if (Stream == null && metadataSize > 0 && metadataSize <= MaxMetadataSize) {
                     Stream = new byte[metadataSize];
                     Requester = Manager.Engine!.Factories.CreatePieceRequester (new PieceRequesterSettings (false, false, false, 3));
                     RequesterData = new MetadataData (metadataSize);

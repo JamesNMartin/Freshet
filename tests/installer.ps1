@@ -88,7 +88,7 @@ function Stop-App {
 # Settings with a web interface to drive the app by, and a saved VPN. The network stays "VPN only" and the VPN off, so nothing is transferred.
 function Write-Data([string]$Folder) {
     New-Item -ItemType Directory $Folder | Out-Null
-    @{ WebEnabled = $true; WebBypassLocalhost = $true; WebPort = $port; WebPasswordHash = 'none'; VpnAutoConnect = $false; ShowCountries = $false; StartWithWindows = $true; MaxActiveDownloads = 7 } |
+    @{ WebEnabled = $true; WebBypassLocalhost = $true; WebPort = $port; WebPasswordHash = 'none'; WebSaveFolders = @($downloads); VpnAutoConnect = $false; ShowCountries = $false; StartWithWindows = $true; MaxActiveDownloads = 7 } |
         ConvertTo-Json | Set-Content "$Folder/settings.json"
     $vpn = @{ ActiveId = 'test'; Items = @(@{ Id = 'test'; Kind = 3; Name = 'Installer test'; Location = ''; Files = @(@{ Name = 'nowhere'; Text = "[Interface]`n[Peer]`n" }) }) } | ConvertTo-Json -Depth 5 -Compress
     [IO.File]::WriteAllBytes("$Folder/vpn.dat", [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($vpn), [Text.Encoding]::UTF8.GetBytes('WinTorrent.Mullvad.v1'), 'CurrentUser'))
@@ -207,6 +207,8 @@ Start-App Peerwave
 Check "version $version runs" ($appVersion -eq "v$version")
 Add-Torrent
 Test-Data peerwave
+$startup = [Environment]::GetFolderPath('Startup')
+Check 'the web interface cannot save in the Startup folder' ((Invoke-WebRequest "http://127.0.0.1:$port/api/v2/torrents/setLocation" -Method Post -Form @{ hashes = 'all'; location = $startup } -SkipHttpErrorCheck).StatusCode -eq 409)
 Check 'uninstalling is refused while the app runs' ((Invoke-Program "$program\Peerwave.exe" '--uninstall --silent') -eq 1 -and (Get-Uninstall Peerwave) -and (Test-Path "$program\Peerwave.exe"))
 Stop-App
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }

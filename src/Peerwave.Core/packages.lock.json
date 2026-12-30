@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net11.0-windows10.0.22621": {
+      "ReusableTasks": {
+        "type": "Direct",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "l3jHrtNFXGYTMEEnQ3L+6RQO/3JMCNTIQ8/vMO3qHCHdzF1ThEhoXUr9uLs0nO1nNlyYbX/wyc4S/yDHmF75WA=="
+      },
+      "BouncyCastle.Cryptography": {
+        "type": "Transitive",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
+      },
+      "Mono.Nat": {
+        "type": "Transitive",
+        "resolved": "3.0.0",
+        "contentHash": "LgRC8/8plJfvr1nCPmyHNIwP4fs346doMA/UVDZvFN0RfGJdyD2uS7Dl1AydxjVLrIvad8ghozI0vYFWcfPeYQ=="
+      },
+      "System.Security.Cryptography.ProtectedData": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "+gV7Rrx2fQXRfCxeXqMTOaaWOpvRy6E/6iy2tnNiY3bjoptXHEZMP+PP/+xVdBi8uERH31u4nJk0lhKOh75yyA=="
+      },
+      "monotorrent": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent.BEncoding": "[3.9.0, )",
+          "ReusableTasks": "[5.0.0, )"
+        }
+      },
+      "monotorrent.bencoding": {
+        "type": "Project"
+      },
+      "monotorrent.client": {
+        "type": "Project",
+        "dependencies": {
+          "Mono.Nat": "[3.0.0, )",
+          "MonoTorrent": "[3.9.0, )",
+          "MonoTorrent.BEncoding": "[3.9.0, )",
+          "MonoTorrent.Connections": "[3.9.0, )",
+          "MonoTorrent.Factories": "[3.9.0, )",
+          "MonoTorrent.Messages": "[3.9.0, )",
+          "MonoTorrent.PieceWriter": "[3.9.0, )",
+          "ReusableTasks": "[5.0.0, )"
+        }
+      },
+      "monotorrent.connections": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent.Messages": "[3.9.0, )"
+        }
+      },
+      "monotorrent.dht": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent.Messages": "[3.9.0, )",
+          "ReusableTasks": "[5.0.0, )"
+        }
+      },
+      "monotorrent.factories": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent.Connections": "[3.9.0, )",
+          "MonoTorrent.Dht": "[3.9.0, )",
+          "MonoTorrent.PiecePicking": "[3.9.0, )",
+          "MonoTorrent.PieceWriter": "[3.9.0, )",
+          "MonoTorrent.PortForwarding": "[3.9.0, )",
+          "MonoTorrent.Trackers": "[3.9.0, )"
+        }
+      },
+      "monotorrent.messages": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent": "[3.9.0, )"
+        }
+      },
+      "monotorrent.piecepicking": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent": "[3.9.0, )"
+        }
+      },
+      "monotorrent.piecewriter": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent": "[3.9.0, )",
+          "ReusableTasks": "[5.0.0, )"
+        }
+      },
+      "monotorrent.portforwarding": {
+        "type": "Project",
+        "dependencies": {
+          "Mono.Nat": "[3.0.0, )",
+          "MonoTorrent": "[3.9.0, )"
+        }
+      },
+      "monotorrent.trackers": {
+        "type": "Project",
+        "dependencies": {
+          "MonoTorrent.Messages": "[3.9.0, )"
+        }
+      },
+      "peerwave.network": {
+        "type": "Project",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )",
+          "System.Security.Cryptography.ProtectedData": "[11.0.1, )"
+        }
+      }
+    },
+    "net11.0-windows10.0.22621/win-x64": {}
+  }
+}
