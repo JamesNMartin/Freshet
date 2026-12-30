@@ -15,7 +15,7 @@ Set up your VPN on the VPN page. From then on:
 | Service | How to set it up |
 | --- | --- |
 | Mullvad | Account number |
-| NordVPN | Access token from your Nord Account |
+| NordVPN | WireGuard or OpenVPN files from your Nord Account, under Set up NordVPN manually |
 | Private Internet Access | User name and password |
 | ExpressVPN | OpenVPN files, with the user name and password from its manual setup page |
 | Proton VPN, Surfshark and most others | WireGuard or OpenVPN files from the provider's website |
@@ -23,7 +23,7 @@ Set up your VPN on the VPN page. From then on:
 
 You can add several files at once, or a zip, and each file becomes a location. You can also save several VPNs and switch between them. One is used at a time.
 
-The Mullvad sign-in has been used with a real account. NordVPN and Private Internet Access were tested with their real server lists but with stand-ins for the sign-in, and OpenVPN against a real OpenVPN 2.6 server.
+The Mullvad sign-in has been used with a real account. Private Internet Access was tested with its real server list but with a stand-in for the sign-in, and OpenVPN against a real OpenVPN 2.6 server.
 
 What does not go through the tunnel:
 
@@ -35,7 +35,7 @@ What does not go through the tunnel:
 Good to know:
 
 - With Mullvad, Freshet registers as a device of its own and takes up one of the five on your account. Removing the VPN from Freshet removes the device.
-- The NordVPN sign-in uses an interface that Nord does not document for other apps, so it could stop working. WireGuard and OpenVPN files from Nord work without it.
+- Versions up to 0.7.0 could sign in to NordVPN with an access token. Later versions cannot: add files from your Nord Account instead, then remove the old sign-in. Torrents stay blocked until you do, unless you turned the VPN rule off.
 - Most VPNs do not forward ports, so other peers cannot connect to you. Downloads work, but you may upload to fewer peers. If your provider gives you a fixed forwarded port, enter it as the port for incoming connections. Port forwarding by Private Internet Access is not supported.
 - OpenVPN files cannot use `tap`, static keys, a proxy, one-time codes, password-protected private keys or modified versions of the protocol. Freshet says so when you add such a file. Scripts and commands in a file are never run.
 - IKEv2, L2TP, SSTP and the providers' own protocols, such as Lightway, are not supported.
@@ -100,7 +100,7 @@ Search plugins need Python 3. A plugin is a program that runs with your rights, 
 dotnet run --project tests/Freshet.Tests -- -parallelMode none
 ```
 
-The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, so they need WSL. The OpenVPN tests talk to a real OpenVPN server in WSL, too. Tests whose server is missing are skipped. Set `FRESHET_SLOW_TESTS=1` to include the test that waits for a key change. `FRESHET_ONLINE_TESTS=1` adds those that download the country list and the server lists of NordVPN and Private Internet Access.
+The tunnel and session tests talk to a real WireGuard peer in the Linux kernel, so they need WSL. The OpenVPN tests talk to a real OpenVPN server in WSL, too. Tests whose server is missing are skipped. Set `FRESHET_SLOW_TESTS=1` to include the test that waits for a key change. `FRESHET_ONLINE_TESTS=1` adds those that download the country list and the server list of Private Internet Access.
 
 `tests/installer.ps1` runs the real setup program: it installs, updates from WinTorrent 0.5.0 and uninstalls. It deletes the settings in your account, so leave it to GitHub Actions, which runs it on every pull request and before every release.
 

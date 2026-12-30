@@ -17,4 +17,5 @@ public sealed record VpnStatus(VpnState State, string? Message, VpnServer? Serve
 /// <summary>A WireGuard or OpenVPN configuration file, complete with any keys it needs.</summary>
 public sealed record VpnFile(string Name, string Text);
 
+/// <summary>Saved as numbers, so the order must not change. <see cref="NordVpn"/> is a sign-in from version 0.7 or earlier that can only be removed.</summary>
 public enum VpnKind { Mullvad, NordVpn, PrivateInternetAccess, Files }

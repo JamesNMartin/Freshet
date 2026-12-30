@@ -14,6 +14,9 @@ abstract class VpnProvider(SavedVpn saved)
     public virtual DateTimeOffset? Expiry => null;
     public virtual TimeSpan Timeout => TimeSpan.FromSeconds(12);
 
+    /// <summary>Why this VPN can never connect, or null if it can.</summary>
+    public virtual string? Unusable => null;
+
     public abstract Task<IReadOnlyList<VpnServer>> GetServersAsync(CancellationToken token);
 
     /// <summary>Prepares a connection. <paramref name="failures"/> counts the attempts since the last success.</summary>

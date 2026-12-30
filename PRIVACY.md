@@ -1,6 +1,6 @@
 # Freshet privacy policy
 
-Last updated: 29 December 2026. Describes Freshet 0.7.0.
+Last updated: 29 December 2026. Describes the version after Freshet 0.7.0, and says where 0.7.0 differs.
 
 Freshet is a BitTorrent client for Windows. This policy says what it keeps on your computer, what it sends, and to whom.
 
@@ -17,7 +17,7 @@ Freshet keeps its data in `%LOCALAPPDATA%\Freshet`, or in the folder you choose 
 
 | What | Protection |
 | --- | --- |
-| VPN sign-ins: account number, device name and key (Mullvad), key (NordVPN), user name and password (Private Internet Access), and the VPN files you add with their user name and password | Encrypted with Windows DPAPI for your Windows user |
+| VPN sign-ins: account number, device name and key (Mullvad), user name and password (Private Internet Access), and the VPN files you add with their user name and password | Encrypted with Windows DPAPI for your Windows user |
 | Passwords for mail, the proxy, dynamic DNS and the web interface's certificate, keys of search indexers, and cookies you enter | Encrypted with Windows DPAPI for your Windows user |
 | The lock password, and the password and key of the web interface | Only a hash is kept, not the password |
 | Other settings, including mail addresses, user names, folders, banned peers and programs to run | Not encrypted |
@@ -28,7 +28,9 @@ Freshet keeps its data in `%LOCALAPPDATA%\Freshet`, or in the folder you choose 
 
 Addresses of feeds and trackers can contain a personal key from the site they belong to. Those addresses are not encrypted.
 
-The NordVPN access token is used once, to fetch your key, and is not kept. What you search for is not saved by Freshet.
+Freshet 0.7.0 and earlier could also sign in to NordVPN. They sent your access token to `api.nordvpn.com` once, kept the key it returned with your other VPN sign-ins, and asked there for the server list. Later versions contact NordVPN only through the servers in files you add. A key saved before stays encrypted on your computer, unused, until you remove that VPN.
+
+What you search for is not saved by Freshet.
 
 Files you download are saved where you choose. If you turn it on, copies of `.torrent` files go to a folder you choose too.
 
@@ -41,7 +43,6 @@ These are needed before there is a tunnel, or stay on your own network. What VPN
 | To | What | When |
 | --- | --- | --- |
 | Mullvad (`api.mullvad.net`) | Your account number and a public key made for this device | When you sign in, connect, check the account or remove the VPN |
-| NordVPN (`api.nordvpn.com`) | Your access token, once; requests for the server list | When you sign in and connect |
 | Private Internet Access (`privateinternetaccess.com`, `piaservers.net` and the chosen server) | Your user name and password, the session they give, and a public key for each connection | When you sign in and connect |
 | The VPN server you use, including those in files you add | Your user name and password if the server asks for them, and your encrypted torrent traffic | While connected |
 | The name service your computer normally uses | The names of the servers above | When connecting |

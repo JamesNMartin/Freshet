@@ -166,32 +166,53 @@ public sealed class VpnSetupTests : IDisposable
     }
 
     [Fact]
-    public async Task Nordvpn_exchanges_the_token_for_a_key_and_uses_only_file_sharing_servers()
+    public async Task An_old_nordvpn_sign_in_never_connects_and_leaves_other_vpns_alone()
     {
-        var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        var good = new string('a', 64);
-        object Server(string name, int group, string status, int load) => new
+        var key = Convert.ToBase64String(new byte[32]);
+        var file = new VpnFile("home", $"[Interface]\nPrivateKey={key}\nAddress=10.0.0.2/32\n[Peer]\nPublicKey={key}\nEndpoint=127.0.0.1:9");
+        // As version 0.7.0 wrote it, with the kinds as numbers.
+        var old = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            hostname = name + ".nordvpn.com", station = "192.0.2.1", status, load, group_ids = new[] { group }, location_ids = new[] { 45 },
-            technologies = new object[] { new { id = 3, status = "online" }, new { id = 35, status = "online", metadata = new[] { new { name = "public_key", value = key } } } },
-        };
-        var server = new StandIn((request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
-        {
-            "/v1/users/services/credentials" => request.Headers.Authorization!.Parameter == Convert.ToBase64String(Encoding.ASCII.GetBytes("token:" + good))
-                ? Json(new { nordlynx_private_key = key }) : new HttpResponseMessage(HttpStatusCode.Unauthorized),
-            "/v2/servers" => Json(new
+            ActiveId = "nord",
+            Items = new object[]
             {
-                servers = new[] { Server("uk1", 15, "online", 30), Server("uk2", 9, "online", 1), Server("uk3", 15, "offline", 1) },
-                locations = new[] { new { id = 45, country = new { name = "United Kingdom", code = "GB", city = new { name = "London", dns_name = "london" } } } },
-            }),
-            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+                new { Id = "nord", Kind = 1, Name = "NordVPN", Location = "se", PrivateKey = key, Files = Array.Empty<object>() },
+                new { Id = "pia", Kind = 2, Name = "Private Internet Access", Location = "", User = "p123", Password = "secret", Files = Array.Empty<object>() },
+                new { Id = "files", Kind = 3, Name = "Home", Location = "", Files = new[] { new { file.Name, file.Text } } },
+            },
+        });
+        File.WriteAllBytes(Path.Combine(folder, "vpn.dat"), ProtectedData.Protect(old, "WinTorrent.Mullvad.v1"u8.ToArray(), DataProtectionScope.CurrentUser));
+        var requests = 0;
+        await using var vpn = new VpnService(folder, new StandIn((_, _) =>
+        {
+            requests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
         }));
-        await using var vpn = new VpnService(folder, server);
-        Assert.True((await Assert.ThrowsAsync<VpnException>(() => vpn.AddNordVpnAsync("too short"))).IsFinal);
-        Assert.True((await Assert.ThrowsAsync<VpnException>(() => vpn.AddNordVpnAsync(new string('b', 64)))).IsFinal);
-        await vpn.AddNordVpnAsync(good);
-        Assert.Equal(new VpnServer("uk1", "gb", "United Kingdom", "gb-london", "London", "192.0.2.1", key, 70), Assert.Single(await vpn.GetServersAsync()));
-        Assert.Null(vpn.Active!.Password);
+        Assert.Equal([VpnKind.NordVpn, VpnKind.PrivateInternetAccess, VpnKind.Files], vpn.Saved.Select(v => v.Kind));
+        Assert.Contains("no longer signs in to NordVPN", vpn.Status.Message);
+        await AssertBlockedAsync();
+        await vpn.ConnectAsync(); // as at every start of the app
+        await AssertBlockedAsync();
+        Assert.Contains("no longer signs in to NordVPN", vpn.Status.Message);
+        Assert.Empty(await vpn.GetServersAsync());
+
+        // NordVPN's own files take its place, and the old one is told apart from them.
+        await vpn.AddFilesAsync("NordVPN", [file], "", "");
+        Assert.Equal(("NordVPN", VpnKind.Files, null), (vpn.Active!.Name, vpn.Active.Kind, vpn.Status.Message));
+        await vpn.UseAsync("nord");
+        Assert.Equal("Old NordVPN sign-in", vpn.Active!.Name);
+        Assert.NotNull(vpn.Status.Message);
+        await vpn.RemoveAsync("nord");
+        Assert.Equal(("pia", null), (vpn.Active!.Id, vpn.Status.Message));
+        await using (var again = new VpnService(folder))
+            Assert.Equal(["Private Internet Access", "Home", "NordVPN"], again.Saved.Select(v => v.Name));
+        Assert.Equal(0, requests);
+
+        async Task AssertBlockedAsync()
+        {
+            Assert.Equal(VpnState.Disconnected, vpn.Status.State);
+            await Assert.ThrowsAsync<NetworkBlockedException>(() => vpn.Tunnel!.ConnectTcpAsync(new IPEndPoint(Inside, 7), default));
+        }
     }
 
     [Fact]
@@ -284,14 +305,12 @@ public sealed class VpnSetupTests : IDisposable
     [Fact]
     public async Task Real_server_lists_can_be_read()
     {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("FRESHET_ONLINE_TESTS") == "1", "Contacts NordVPN and PIA; set FRESHET_ONLINE_TESTS=1.");
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("FRESHET_ONLINE_TESTS") == "1", "Contacts PIA; set FRESHET_ONLINE_TESTS=1.");
         using var http = new HttpClient();
-        var nord = await new NordVpnProvider(new SavedVpn("x", VpnKind.NordVpn, "x"), http, folder).GetServersAsync(default);
-        Assert.True(nord.Count > 1000);
         var pia = new PiaProvider(new SavedVpn("x", VpnKind.PrivateInternetAccess, "x"), http, null, folder);
         var servers = await pia.GetServersAsync(default);
         Assert.True(servers.Count > 100);
-        Assert.All(nord.Concat(servers), s => Assert.True(s.Id.Length > 0 && s.Label.Length > 0 && IPAddress.TryParse(s.Address, out _)));
+        Assert.All(servers, s => Assert.True(s.Id.Length > 0 && s.Label.Length > 0 && IPAddress.TryParse(s.Address, out _)));
 
         // The server's certificate has to pass the check, and only for its own name. The made-up session is refused.
         using var client = pia.ServerClient(servers[0]);

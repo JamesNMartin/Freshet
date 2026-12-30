@@ -30,12 +30,12 @@ public sealed class VpnService : IAsyncDisposable
         http = new HttpClient(standIn ?? new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(10), AutomaticDecompression = System.Net.DecompressionMethods.All }, standIn is null) { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Freshet/0.4");
         vault = new CredentialVault(Path.Combine(dataDirectory, "vpn.dat"));
-        saved = vault.Load();
+        saved = MarkRetired(vault.Load());
         if (Active is { } active)
         {
             provider = CreateProvider(active);
             Tunnel = new TunnelNetwork();
-            Status = new VpnStatus(VpnState.Disconnected, null, null, null);
+            Status = new VpnStatus(VpnState.Disconnected, provider.Unusable, null, null);
         }
     }
 
@@ -59,10 +59,19 @@ public sealed class VpnService : IAsyncDisposable
         StatusChanged?.Invoke(Status);
     }
 
+    /// <summary>Not connected, with the reason if the VPN in use can never connect.</summary>
+    void PublishIdle() => Publish(VpnState.Disconnected, provider?.Unusable);
+
+    /// <summary>Tells an old NordVPN sign-in apart from NordVPN files added since.</summary>
+    static SavedVpns MarkRetired(SavedVpns all) => all with
+    {
+        Items = [.. all.Items.Select(v => v.Kind == VpnKind.NordVpn && v.Name.StartsWith("NordVPN", StringComparison.Ordinal) ? v with { Name = "Old NordVPN sign-in" + v.Name["NordVPN".Length..] } : v)],
+    };
+
     VpnProvider CreateProvider(SavedVpn vpn) => vpn.Kind switch
     {
         VpnKind.Mullvad => new MullvadProvider(vpn, mullvad, folder),
-        VpnKind.NordVpn => new NordVpnProvider(vpn, http, folder),
+        VpnKind.NordVpn => new RetiredProvider(vpn),
         VpnKind.PrivateInternetAccess => new PiaProvider(vpn, http, standIn, folder),
         _ => new FileProvider(vpn),
     };
@@ -72,9 +81,6 @@ public sealed class VpnService : IAsyncDisposable
     /// <summary>Signs in and registers this app as a device. Throws <see cref="VpnException"/> with a readable reason.</summary>
     public Task AddMullvadAsync(string account, CancellationToken token = default)
         => AddAsync(id => MullvadProvider.SignInAsync(id, mullvad, account, token), token);
-
-    public Task AddNordVpnAsync(string accessToken, CancellationToken token = default)
-        => AddAsync(id => NordVpnProvider.SignInAsync(id, http, accessToken, token), token);
 
     public Task AddPrivateInternetAccessAsync(string user, string password, CancellationToken token = default)
         => AddAsync(id => PiaProvider.SignInAsync(id, http, user, password, token), token);
@@ -99,7 +105,7 @@ public sealed class VpnService : IAsyncDisposable
             provider = CreateProvider(added);
             var first = Tunnel is null;
             Tunnel ??= new TunnelNetwork();
-            Publish(VpnState.Disconnected);
+            PublishIdle();
             if (first)
                 TunnelReplaced?.Invoke();
         }
@@ -124,7 +130,7 @@ public sealed class VpnService : IAsyncDisposable
         await StopAsync().ConfigureAwait(false);
         Store(saved with { ActiveId = id });
         provider = CreateProvider(Active!);
-        Publish(VpnState.Disconnected);
+        PublishIdle();
         if (connected)
             Start();
     });
@@ -163,7 +169,7 @@ public sealed class VpnService : IAsyncDisposable
             tunnel?.Dispose();
         }
         else if (active)
-            Publish(VpnState.Disconnected);
+            PublishIdle();
         else
             StatusChanged?.Invoke(Status);
         if (await leaving.ForgetAsync().ConfigureAwait(false) is { } warning)
@@ -236,13 +242,18 @@ public sealed class VpnService : IAsyncDisposable
     public Task DisconnectAsync() => LockedAsync(async () =>
     {
         if (await StopAsync().ConfigureAwait(false))
-            Publish(VpnState.Disconnected);
+            PublishIdle();
     });
 
     void Start()
     {
         if (provider is not { } through || Tunnel is not { } tunnel)
             throw new VpnException("SIGNED_OUT", "Set up a VPN first.");
+        if (through.Unusable is not null)
+        {
+            PublishIdle();
+            return;
+        }
         var next = session = new CancellationTokenSource();
         Publish(VpnState.Connecting);
         supervisor = Task.Run(() => SuperviseAsync(through, tunnel, next.Token));
